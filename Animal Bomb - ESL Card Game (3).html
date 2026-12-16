@@ -1,0 +1,3436 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Animal Bomb / 動物炸彈 - ESL Card Game</title>
+  <style>
+    /* =========================================================================
+       1. DESIGN TOKENS & BASE RESET (Zero External Dependencies)
+       ========================================================================= */
+    :root {
+      --bg: #FAF8F5;
+      --surface: #FFFFFF;
+      --surface-soft: #F3F0EA;
+      --border: #E5E0D8;
+      --text: #1E293B;
+      --text-muted: #64748B;
+      --radius-lg: 20px;
+      --radius-md: 14px;
+      --radius-sm: 10px;
+      --shadow-card: 0 4px 14px -2px rgba(15, 23, 42, 0.07), 0 2px 6px -1px rgba(15, 23, 42, 0.04);
+      --shadow-pop: 0 18px 38px -8px rgba(15, 23, 42, 0.22);
+      --font-main: "Nunito", "Quicksand", "PingFang TC", "Microsoft JhengHei", system-ui, -apple-system, sans-serif;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      height: 100%;
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: var(--font-main);
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+
+    button, select, input { font-family: inherit; }
+    .hidden { display: none !important; }
+
+    .btn-press {
+      transition: transform 0.12s ease, background-color 0.15s ease, box-shadow 0.15s ease, opacity 0.15s ease;
+      cursor: pointer;
+      user-select: none;
+    }
+    .btn-press:active:not(:disabled) { transform: scale(0.96); }
+    .btn-press:disabled { cursor: not-allowed; opacity: 0.55; }
+
+    /* Bilingual Text Hierarchy */
+    .bi-stack {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      line-height: 1.15;
+      text-align: left;
+    }
+    .bi-en { font-weight: 800; font-size: 0.92rem; }
+    .bi-zh { font-size: 0.72rem; font-weight: 700; opacity: 0.85; }
+
+    /* =========================================================================
+       2. SMARTBOARD HOST SHELL
+       ========================================================================= */
+    .host-shell {
+      display: flex;
+      flex-direction: column;
+      min-height: 100vh;
+      max-width: 1600px;
+      margin: 0 auto;
+      padding: 12px 16px 16px;
+      gap: 12px;
+    }
+
+    .host-header {
+      background: var(--surface);
+      border: 2px solid var(--border);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-card);
+      padding: 10px 16px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .brand-wrap { display: flex; align-items: center; gap: 12px; }
+
+    .brand-icon {
+      width: 44px;
+      height: 44px;
+      border-radius: 14px;
+      background: #FEF2F2;
+      border: 2px solid #FECACA;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 6px;
+      flex-shrink: 0;
+    }
+    .brand-icon svg { width: 100%; height: 100%; }
+
+    .brand-title { font-size: clamp(1.15rem, 2vw, 1.55rem); font-weight: 900; color: var(--text); line-height: 1.15; }
+    .brand-sub { font-size: 0.78rem; font-weight: 700; color: var(--text-muted); }
+
+    .header-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+
+    .pill-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      border: 2px solid transparent;
+      border-radius: 14px;
+      padding: 7px 14px;
+      white-space: nowrap;
+      font-weight: 800;
+    }
+    .btn-icon { font-size: 1.15rem; line-height: 1; }
+
+    .btn-neutral { background: #F1F5F9; color: #334155; border-color: #E2E8F0; }
+    .btn-neutral:hover { background: #E2E8F0; }
+
+    .btn-timer-active { background: #FEF3C7; color: #92400E; border-color: #F59E0B; }
+
+    .btn-freeze { background: #E0F2FE; color: #0369A1; border-color: #7DD3FC; }
+    .btn-freeze:hover { background: #BAE6FD; }
+
+    .btn-frozen-active {
+      background: #0284C7;
+      color: #FFFFFF;
+      border-color: #0369A1;
+      box-shadow: 0 0 0 3px rgba(14, 165, 233, 0.25);
+    }
+    .btn-frozen-active:hover { background: #0369A1; }
+
+    /* Tools Dropdown */
+    .tools-wrap { position: relative; }
+
+    .tools-menu {
+      position: absolute;
+      top: calc(100% + 8px);
+      right: 0;
+      width: 280px;
+      background: var(--surface);
+      border: 2px solid var(--border);
+      border-radius: 18px;
+      box-shadow: var(--shadow-pop);
+      padding: 8px;
+      z-index: 60;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .tools-item {
+      width: 100%;
+      text-align: left;
+      background: transparent;
+      border: none;
+      border-radius: 12px;
+      padding: 9px 11px;
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      cursor: pointer;
+    }
+    .tools-item:hover { background: #F8FAFC; }
+    .tools-item.danger { color: #DC2626; }
+    .tools-item.danger:hover { background: #FEF2F2; }
+
+    .tools-divider { height: 1px; background: #E2E8F0; margin: 4px 8px; }
+
+    /* =========================================================================
+       3. COLLAPSIBLE VISUAL TIMER BAR
+       ========================================================================= */
+    .timer-bar {
+      background: var(--surface);
+      border: 2px solid var(--border);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-card);
+      padding: 10px 16px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+      transition: background-color 0.25s, border-color 0.25s;
+    }
+
+    .timer-bar.time-up {
+      border-color: #EF4444;
+      background: #FEF2F2;
+      animation: softPulse 1s ease-in-out infinite;
+    }
+
+    @keyframes softPulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.28); }
+      50% { box-shadow: 0 0 0 10px rgba(239, 68, 68, 0); }
+    }
+
+    .timer-readout {
+      font-size: 1.9rem;
+      font-weight: 900;
+      min-width: 92px;
+      text-align: center;
+      color: var(--text);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .timer-track {
+      flex: 1;
+      min-width: 140px;
+      height: 18px;
+      background: #F1F5F9;
+      border: 2px solid #E2E8F0;
+      border-radius: 999px;
+      padding: 2px;
+      overflow: hidden;
+    }
+
+    .timer-fill {
+      height: 100%;
+      width: 100%;
+      border-radius: 999px;
+      background: #22C55E;
+      transition: width 0.3s linear, background-color 0.3s ease;
+    }
+
+    .timer-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+
+    .timer-chip {
+      border: 1.5px solid #CBD5E1;
+      background: #F8FAFC;
+      color: #334155;
+      border-radius: 10px;
+      padding: 6px 10px;
+      font-weight: 800;
+      font-size: 0.84rem;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .timer-chip:hover { background: #E2E8F0; }
+
+    .timer-chip.primary {
+      background: #4F46E5;
+      border-color: #4338CA;
+      color: #FFFFFF;
+      padding: 6px 12px;
+    }
+    .timer-chip.primary:hover { background: #4338CA; }
+
+    /* =========================================================================
+       4. SMARTBOARD 2x3 GROUP GRID + TEACHER UNSTICK CONTROLS
+       ========================================================================= */
+    .groups-grid {
+      flex: 1;
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 14px;
+    }
+
+    @media (max-width: 1024px) {
+      .groups-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 640px) {
+      .groups-grid { grid-template-columns: 1fr; }
+    }
+
+    .group-card {
+      background: var(--surface);
+      border: 2.5px solid var(--border);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-card);
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    .group-header {
+      border-radius: 14px;
+      padding: 9px 12px;
+      color: #FFFFFF;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .group-title-wrap { display: flex; align-items: baseline; gap: 7px; }
+    .group-id { font-size: 1.35rem; font-weight: 900; line-height: 1; }
+    .group-zh { font-size: 0.88rem; font-weight: 700; opacity: 0.92; }
+
+    .group-status-pill {
+      font-size: 0.78rem;
+      font-weight: 800;
+      background: rgba(0, 0, 0, 0.22);
+      padding: 4px 10px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+    .group-status-pill.finished { background: #FEF08A; color: #991B1B; }
+
+    .progress-row { display: flex; flex-direction: column; gap: 4px; }
+    .progress-meta {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.8rem;
+      font-weight: 800;
+      color: var(--text-muted);
+    }
+    .progress-track {
+      height: 11px;
+      background: #F1F5F9;
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1px solid #E2E8F0;
+    }
+    .progress-fill { height: 100%; border-radius: 999px; transition: width 0.35s ease; }
+
+    .turn-strip {
+      background: #F8FAFC;
+      border: 1.5px solid #E2E8F0;
+      border-radius: 12px;
+      padding: 7px 10px;
+      font-size: 0.83rem;
+      font-weight: 800;
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+    .turn-strip.boom { background: #FEF2F2; border-color: #FECACA; color: #991B1B; }
+
+    .players-list {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 7px;
+      flex: 1;
+    }
+
+    .player-chip {
+      border: 2px solid #E2E8F0;
+      background: #FFFFFF;
+      border-radius: 14px;
+      padding: 7px 9px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      text-align: left;
+    }
+    .player-chip:hover {
+      border-color: var(--group-color, #4F46E5);
+      background: var(--group-soft, #F8FAFC);
+    }
+    .player-chip.active-turn {
+      border-color: var(--group-color, #4F46E5);
+      background: var(--group-soft, #EEF2FF);
+      box-shadow: 0 0 0 2px rgba(79, 70, 229, 0.14);
+    }
+    .player-chip.loser-chip { border-color: #EF4444; background: #FEF2F2; }
+
+    .chip-left { display: flex; align-items: center; gap: 6px; min-width: 0; }
+    .chip-avatar { font-size: 1.2rem; line-height: 1; }
+    .chip-name {
+      font-size: 0.86rem;
+      font-weight: 800;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .chip-right {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 0.76rem;
+      font-weight: 800;
+      color: var(--text-muted);
+      flex-shrink: 0;
+    }
+
+    /* Teacher Unstick Footer */
+    .unstick-row {
+      display: flex;
+      gap: 6px;
+      padding-top: 4px;
+      border-top: 1px dashed #E2E8F0;
+    }
+    .unstick-btn {
+      flex: 1;
+      border: 1.5px solid #E2E8F0;
+      background: #F8FAFC;
+      color: #475569;
+      border-radius: 10px;
+      padding: 5px 8px;
+      font-size: 0.75rem;
+      font-weight: 800;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+    }
+    .unstick-btn:hover { background: #EEF2FF; border-color: #C7D2FE; color: #3730A3; }
+
+    /* =========================================================================
+       5. STUDENT IPAD VIEW
+       ========================================================================= */
+    .player-shell {
+      min-height: 100vh;
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 12px 14px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+    }
+
+    .player-topbar {
+      background: var(--surface);
+      border: 2px solid var(--border);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-card);
+      padding: 10px 14px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .player-identity { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; }
+    .group-badge-pill { color: #FFFFFF; font-weight: 900; font-size: 0.88rem; padding: 5px 12px; border-radius: 999px; }
+    .me-name-pill { font-size: 1.05rem; font-weight: 900; color: var(--text); }
+
+    .stat-pill {
+      background: #F1F5F9;
+      border: 1.5px solid #E2E8F0;
+      border-radius: 999px;
+      padding: 4px 10px;
+      font-size: 0.84rem;
+      font-weight: 800;
+      color: #334155;
+    }
+
+    .player-timer-pill {
+      background: #FEF3C7;
+      border: 1.5px solid #FDE68A;
+      color: #92400E;
+      border-radius: 999px;
+      padding: 4px 11px;
+      font-size: 0.86rem;
+      font-weight: 900;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .view-switcher {
+      border: 2px solid #CBD5E1;
+      background: #F8FAFC;
+      color: var(--text);
+      border-radius: 12px;
+      padding: 6px 10px;
+      font-size: 0.84rem;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    /* Live Action Banner for Waiting Teammates */
+    .live-action-banner {
+      background: #FFFBEB;
+      border: 2px solid #FCD34D;
+      color: #92400E;
+      border-radius: 14px;
+      padding: 8px 14px;
+      font-weight: 900;
+      font-size: 0.94rem;
+      text-align: center;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    /* Instruction Banner */
+    .instruction-banner {
+      background: #EEF2FF;
+      border: 2px solid #C7D2FE;
+      color: #312E81;
+      border-radius: 18px;
+      padding: 11px 16px;
+      text-align: center;
+      font-weight: 900;
+      font-size: 1.02rem;
+      line-height: 1.35;
+    }
+    .instruction-banner.my-turn { background: #ECFDF5; border-color: #6EE7B7; color: #065F46; }
+    .instruction-banner.warn { background: #FEF3C7; border-color: #FCD34D; color: #92400E; }
+
+    .instruction-zh {
+      display: block;
+      font-size: 0.85rem;
+      font-weight: 700;
+      opacity: 0.9;
+      margin-top: 2px;
+    }
+
+    .section-label {
+      font-size: 0.86rem;
+      font-weight: 900;
+      color: var(--text-muted);
+      padding: 0 4px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .teammates-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 10px;
+    }
+
+    .teammate-card {
+      background: var(--surface);
+      border: 2.5px solid #E2E8F0;
+      border-radius: 18px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      box-shadow: var(--shadow-card);
+    }
+    .teammate-card.selectable:hover { border-color: #4F46E5; transform: translateY(-3px); }
+    .teammate-card.selected {
+      border-color: #4F46E5;
+      background: #EEF2FF;
+      box-shadow: 0 0 0 4px rgba(79, 70, 229, 0.2);
+    }
+    .teammate-card.is-turn { border-color: #22C55E; }
+
+    .tm-top { display: flex; align-items: center; gap: 6px; font-weight: 900; font-size: 0.98rem; color: var(--text); }
+    .tm-meta { display: flex; align-items: center; gap: 10px; font-size: 0.82rem; font-weight: 800; color: var(--text-muted); }
+
+    .mini-fan { display: inline-flex; align-items: center; padding-left: 4px; }
+    .mini-card-back {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 17px;
+      height: 23px;
+      margin-left: -6px;
+      border-radius: 4px;
+      background: linear-gradient(135deg, #4338CA 0%, #0F766E 100%);
+      border: 1.5px solid #FFFFFF;
+      box-shadow: 0 0 0 1.2px #312E81;
+      color: #FEF08A;
+      font-size: 0.62rem;
+      font-weight: 900;
+    }
+    .mini-card-back:first-child { margin-left: 0; }
+
+    .tm-badge { font-size: 0.72rem; font-weight: 900; padding: 2px 8px; border-radius: 999px; background: #DCFCE7; color: #166534; }
+    .tm-badge.safe { background: #FEF3C7; color: #92400E; }
+    .tm-badge.target { background: #4F46E5; color: #FFFFFF; }
+
+    /* =========================================================================
+       6. TABLETOP PLAYING CARDS (ALL 5 VISUAL UPGRADES)
+       ========================================================================= */
+    .hand-panel {
+      background: var(--surface);
+      border: 2px solid var(--border);
+      border-radius: 24px;
+      padding: 14px 12px 18px;
+      box-shadow: var(--shadow-card);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      flex: 1;
+    }
+
+    .hand-grid {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 14px;
+      padding: 8px 4px;
+    }
+
+    .play-card {
+      width: 120px;
+      height: 166px;
+      border-radius: 18px;
+      border: 3px solid #FFFFFF;
+      background: var(--card-bg, #FFFFFF);
+      box-shadow:
+        0 0 0 2.5px var(--card-border, #CBD5E1),
+        0 8px 16px -3px rgba(15, 23, 42, 0.14);
+      padding: 7px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      position: relative;
+      overflow: hidden;
+      isolation: isolate;
+    }
+
+    .play-card::before {
+      content: '';
+      position: absolute;
+      inset: 4px;
+      border-radius: 12px;
+      border: 2px solid var(--card-border, #CBD5E1);
+      background-image: radial-gradient(var(--card-dot, rgba(15, 23, 42, 0.1)) 1.5px, transparent 1.5px);
+      background-size: 12px 12px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .play-card > * { position: relative; z-index: 1; }
+    .play-card.compact { width: 98px; height: 136px; padding: 5px; }
+
+    @media (max-width: 520px) {
+      .play-card { width: 102px; height: 142px; padding: 5px; }
+    }
+
+    .play-card.selectable:hover {
+      transform: translateY(-9px) rotate(-1deg);
+      box-shadow:
+        0 0 0 3px var(--card-border, #4F46E5),
+        0 14px 24px -4px rgba(15, 23, 42, 0.22);
+    }
+
+    .play-card.selected {
+      transform: translateY(-13px) scale(1.04);
+      box-shadow:
+        0 0 0 4px #4F46E5,
+        0 16px 28px -4px rgba(79, 70, 229, 0.34);
+    }
+
+    .card-corner {
+      position: absolute;
+      width: 23px;
+      height: 23px;
+      border-radius: 7px;
+      background: #FFFFFF;
+      border: 1.5px solid var(--card-border, #CBD5E1);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 2px;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.1);
+      z-index: 2;
+      font-size: 0.78rem;
+      line-height: 1;
+    }
+    .card-corner svg { width: 100%; height: 100%; display: block; }
+    .card-corner.tl { top: 8px; left: 8px; }
+    .card-corner.br { bottom: 33px; right: 8px; transform: rotate(180deg); }
+    .play-card.compact .card-corner { width: 19px; height: 19px; font-size: 0.68rem; }
+    .play-card.compact .card-corner.br { bottom: 27px; }
+
+    .card-medallion {
+      width: 76px;
+      height: 76px;
+      margin-top: 16px;
+      border-radius: 50%;
+      background: #FFFFFF;
+      border: 2.5px solid var(--card-border, #CBD5E1);
+      box-shadow: 0 4px 10px -2px rgba(15, 23, 42, 0.12), inset 0 -3px 6px rgba(15, 23, 42, 0.04);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 7px;
+      font-size: 2.45rem;
+      line-height: 1;
+    }
+    .card-medallion svg { width: 100%; height: 100%; display: block; }
+    .play-card.compact .card-medallion { width: 60px; height: 60px; margin-top: 13px; padding: 5px; font-size: 1.9rem; }
+
+    @media (max-width: 520px) {
+      .card-medallion { width: 62px; height: 62px; margin-top: 13px; padding: 5px; font-size: 2rem; }
+    }
+
+    .card-banner {
+      width: calc(100% - 6px);
+      background: var(--card-banner, #334155);
+      color: #FFFFFF;
+      font-size: 0.8rem;
+      font-weight: 900;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      text-align: center;
+      padding: 4px 5px;
+      border-radius: 999px;
+      box-shadow: 0 2px 5px rgba(15, 23, 42, 0.16);
+      margin-bottom: 2px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .play-card.compact .card-banner { font-size: 0.7rem; padding: 3px 4px; }
+
+    /* Hazard Bomb Card */
+    .play-card.bomb-card {
+      background: #1E293B;
+      border-color: #EF4444;
+      box-shadow: 0 0 0 2.5px #991B1B, 0 8px 18px -3px rgba(239, 68, 68, 0.36);
+      color: #FFFFFF;
+    }
+    .play-card.bomb-card::before {
+      border: 2.5px solid #EF4444;
+      background-image: repeating-linear-gradient(
+        -45deg,
+        rgba(239, 68, 68, 0.2),
+        rgba(239, 68, 68, 0.2) 8px,
+        rgba(15, 23, 42, 0.45) 8px,
+        rgba(15, 23, 42, 0.45) 16px
+      );
+      background-size: auto;
+    }
+    .play-card.bomb-card .card-corner { background: #0F172A; border-color: #EF4444; }
+    .play-card.bomb-card .card-medallion {
+      background: radial-gradient(circle at 50% 45%, #FEF2F2 0%, #FEE2E2 70%, #FCA5A5 100%);
+      border-color: #EF4444;
+      box-shadow: 0 0 14px rgba(239, 68, 68, 0.55);
+    }
+    .play-card.bomb-card .card-banner {
+      background: linear-gradient(90deg, #DC2626 0%, #EF4444 50%, #DC2626 100%);
+      color: #FEF08A;
+      letter-spacing: 0.1em;
+    }
+
+    .play-card.bomb-shake { animation: bombShake 0.55s ease-in-out 2; }
+    @keyframes bombShake {
+      0%, 100% { transform: translateX(0) rotate(0deg); }
+      25% { transform: translateX(-6px) rotate(-4deg); }
+      50% { transform: translateX(6px) rotate(4deg); }
+      75% { transform: translateX(-4px) rotate(-2deg); }
+    }
+
+    /* Patterned Card Backs (Go Fish Picker) */
+    .hidden-cards-grid {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 14px;
+      width: 100%;
+      padding: 8px 0;
+    }
+
+    .card-back-btn {
+      width: 94px;
+      height: 130px;
+      border-radius: 16px;
+      border: 3px solid #FFFFFF;
+      box-shadow: 0 0 0 2.5px #312E81, 0 8px 16px -3px rgba(15, 23, 42, 0.25);
+      background: linear-gradient(145deg, #4338CA 0%, #3730A3 55%, #0F766E 100%);
+      color: #FFFFFF;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      overflow: hidden;
+      padding: 6px;
+    }
+    .card-back-btn::before {
+      content: '';
+      position: absolute;
+      inset: 5px;
+      border-radius: 10px;
+      border: 2px solid rgba(255, 255, 255, 0.45);
+      background-image:
+        radial-gradient(rgba(255, 255, 255, 0.18) 1.5px, transparent 1.5px),
+        radial-gradient(rgba(255, 255, 255, 0.12) 1.5px, transparent 1.5px);
+      background-size: 14px 14px;
+      background-position: 0 0, 7px 7px;
+      pointer-events: none;
+    }
+    .card-back-emblem {
+      position: relative;
+      z-index: 1;
+      width: 52px;
+      height: 52px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.16);
+      border: 2px solid rgba(253, 230, 138, 0.85);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+    .card-back-q { font-size: 1.55rem; font-weight: 900; line-height: 1; color: #FEF08A; }
+    .card-back-stars { font-size: 0.62rem; letter-spacing: 2px; color: #FDE68A; }
+    .card-back-num { position: absolute; bottom: 8px; z-index: 1; font-size: 0.72rem; font-weight: 800; color: rgba(255, 255, 255, 0.88); }
+    .card-back-btn:hover {
+      transform: translateY(-8px) scale(1.05);
+      box-shadow: 0 0 0 3px #FBBF24, 0 14px 24px -4px rgba(79, 70, 229, 0.4);
+    }
+
+    .empty-hand-box {
+      padding: 28px 16px;
+      text-align: center;
+      color: #15803D;
+      background: #F0FDF4;
+      border: 2px dashed #86EFAC;
+      border-radius: 18px;
+      font-weight: 900;
+      font-size: 1.1rem;
+    }
+
+    /* =========================================================================
+       7. MODALS, ESL SPEAKING CONTROLS, OVERLAYS & TOAST
+       ========================================================================= */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.55);
+      backdrop-filter: blur(4px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 100;
+    }
+
+    .modal-card {
+      background: var(--surface);
+      border: 3px solid var(--border);
+      border-radius: 26px;
+      box-shadow: var(--shadow-pop);
+      width: 100%;
+      max-width: 460px;
+      padding: 22px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      gap: 13px;
+    }
+
+    .prompt-helper {
+      background: #FEF3C7;
+      color: #92400E;
+      border-radius: 999px;
+      padding: 5px 14px;
+      font-size: 0.84rem;
+      font-weight: 900;
+    }
+
+    .prompt-context { font-size: 0.96rem; font-weight: 800; color: var(--text-muted); }
+
+    .prompt-sentence-row {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: #F8FAFC;
+      border: 2px solid #E2E8F0;
+      border-radius: 18px;
+      padding: 12px 14px;
+    }
+
+    .prompt-sentence {
+      flex: 1;
+      font-size: 1.42rem;
+      font-weight: 900;
+      color: var(--text);
+      line-height: 1.25;
+      text-align: center;
+    }
+
+    .tts-btn {
+      width: 46px;
+      height: 46px;
+      border-radius: 50%;
+      border: 2px solid #C7D2FE;
+      background: #EEF2FF;
+      color: #3730A3;
+      font-size: 1.35rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .tts-btn:hover { background: #E0E7FF; }
+
+    .big-cta {
+      position: relative;
+      overflow: hidden;
+      width: 100%;
+      border: none;
+      border-radius: 16px;
+      padding: 13px 18px;
+      font-size: 1.05rem;
+      font-weight: 900;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    .cta-green { background: #22C55E; color: #FFFFFF; }
+    .cta-green:hover:not(:disabled) { background: #16A34A; }
+    .cta-indigo { background: #4F46E5; color: #FFFFFF; }
+    .cta-indigo:hover:not(:disabled) { background: #4338CA; }
+    .cta-slate { background: #F1F5F9; color: #475569; }
+    .cta-slate:hover:not(:disabled) { background: #E2E8F0; }
+
+    /* 1.5s Anti-Button-Mashing Cooldown Fill */
+    .cta-cooldown-fill {
+      position: absolute;
+      inset: 0;
+      background: rgba(255, 255, 255, 0.28);
+      transform-origin: left center;
+      transform: scaleX(0);
+      pointer-events: none;
+    }
+    .cta-cooldown-fill.running {
+      animation: cooldownBar 1.5s linear forwards;
+    }
+    @keyframes cooldownBar {
+      from { transform: scaleX(0); }
+      to { transform: scaleX(1); }
+    }
+
+    .pair-showcase { display: flex; align-items: center; justify-content: center; gap: 14px; margin: 4px 0; }
+    .pair-showcase .play-card { animation: pairPop 0.45s cubic-bezier(0.34, 1.56, 0.64, 1); }
+    @keyframes pairPop {
+      0% { transform: scale(0.6) rotate(-8deg); opacity: 0; }
+      100% { transform: scale(1) rotate(0deg); opacity: 1; }
+    }
+
+    .leaderboard-list { width: 100%; display: flex; flex-direction: column; gap: 8px; }
+    .lb-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 14px;
+      border-radius: 14px;
+      background: #F8FAFC;
+      border: 2px solid #E2E8F0;
+      font-weight: 800;
+    }
+    .lb-row.loser { background: #FEF2F2; border-color: #FCA5A5; color: #991B1B; }
+
+    /* Full-Screen Frosted Freeze Overlay (Student iPads) */
+    .freeze-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(14, 116, 144, 0.72);
+      backdrop-filter: blur(10px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 200;
+      color: #FFFFFF;
+      text-align: center;
+    }
+
+    .freeze-box {
+      background: rgba(15, 23, 42, 0.6);
+      border: 3px solid rgba(186, 230, 253, 0.7);
+      border-radius: 28px;
+      padding: 32px 28px;
+      max-width: 440px;
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+      box-shadow: var(--shadow-pop);
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #1E293B;
+      color: #FFFFFF;
+      font-weight: 800;
+      font-size: 0.92rem;
+      padding: 10px 18px;
+      border-radius: 999px;
+      box-shadow: var(--shadow-pop);
+      z-index: 300;
+      pointer-events: none;
+      white-space: nowrap;
+    }
+
+    /* =========================================================================
+       8. FAST-FINISHER BONUS ARCADE & PRO MODE STYLES
+       ========================================================================= */
+    .pro-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      background: linear-gradient(90deg, #7C3AED 0%, #DB2777 100%);
+      color: #FFFFFF;
+      font-size: 0.78rem;
+      font-weight: 900;
+      padding: 4px 11px;
+      border-radius: 999px;
+      box-shadow: 0 2px 8px rgba(124, 58, 237, 0.28);
+    }
+
+    .bonus-backdrop { z-index: 110; }
+
+    .bonus-card {
+      max-width: 580px;
+      max-height: 92vh;
+      overflow-y: auto;
+      gap: 12px;
+      padding: 18px 20px 20px;
+    }
+
+    .bonus-header {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .bonus-title { font-size: 1.15rem; font-weight: 900; color: var(--text); text-align: left; }
+
+    .streak-pill {
+      background: #FEF3C7;
+      border: 2px solid #F59E0B;
+      color: #92400E;
+      border-radius: 999px;
+      padding: 4px 11px;
+      font-size: 0.86rem;
+      font-weight: 900;
+      white-space: nowrap;
+    }
+
+    .bonus-close-btn {
+      border: none;
+      background: #F1F5F9;
+      color: #475569;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-weight: 800;
+      font-size: 0.84rem;
+    }
+
+    .bonus-tabs {
+      width: 100%;
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 6px;
+      background: #F1F5F9;
+      padding: 5px;
+      border-radius: 16px;
+    }
+
+    @media (max-width: 520px) {
+      .bonus-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+
+    .bonus-tab {
+      border: 2px solid transparent;
+      background: transparent;
+      color: #475569;
+      border-radius: 12px;
+      padding: 8px 6px;
+      font-size: 0.8rem;
+      font-weight: 900;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      line-height: 1.15;
+    }
+    .bonus-tab.active {
+      background: #FFFFFF;
+      color: #4338CA;
+      border-color: #C7D2FE;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08);
+    }
+
+    .bonus-stage {
+      width: 100%;
+      background: #F8FAFC;
+      border: 2px solid #E2E8F0;
+      border-radius: 20px;
+      padding: 16px 14px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+    }
+
+    /* Detective */
+    .detective-row {
+      width: 100%;
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .suspect-card {
+      background: #FFFFFF;
+      border: 2.5px solid #CBD5E1;
+      border-radius: 18px;
+      padding: 12px 8px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+    }
+    .suspect-card:hover:not(:disabled) { border-color: #4F46E5; transform: translateY(-3px); }
+    .suspect-card.revealed-miss { border-color: #94A3B8; background: #F1F5F9; }
+    .suspect-card.revealed-hit { border-color: #22C55E; background: #F0FDF4; box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.25); }
+
+    .suspect-avatar { font-size: 2.3rem; line-height: 1; }
+    .suspect-name { font-size: 0.88rem; font-weight: 900; color: var(--text); }
+    .suspect-mini-art { width: 42px; height: 42px; display: flex; align-items: center; justify-content: center; font-size: 1.8rem; }
+    .suspect-mini-art svg { width: 100%; height: 100%; }
+
+    .speech-bubble {
+      width: 100%;
+      background: #FFFFFF;
+      border: 2px solid #C7D2FE;
+      border-radius: 16px;
+      padding: 10px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-weight: 900;
+      font-size: 1.02rem;
+      color: var(--text);
+      text-align: left;
+    }
+    .speech-bubble.correct { border-color: #22C55E; background: #F0FDF4; color: #166534; }
+    .speech-bubble.wrong { border-color: #EF4444; background: #FEF2F2; color: #991B1B; }
+
+    /* Sentence Builder */
+    .builder-answer-box {
+      width: 100%;
+      min-height: 58px;
+      background: #FFFFFF;
+      border: 2.5px dashed #94A3B8;
+      border-radius: 16px;
+      padding: 8px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+    }
+    .builder-answer-box.ok { border-style: solid; border-color: #22C55E; background: #F0FDF4; }
+    .builder-answer-box.err { border-style: solid; border-color: #EF4444; background: #FEF2F2; animation: bombShake 0.4s ease; }
+
+    .builder-bank {
+      width: 100%;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    .word-tile {
+      border: 2px solid #CBD5E1;
+      background: #FFFFFF;
+      color: var(--text);
+      border-radius: 12px;
+      padding: 8px 13px;
+      font-size: 1rem;
+      font-weight: 900;
+      box-shadow: 0 3px 0 #CBD5E1;
+    }
+    .word-tile:hover { border-color: #4F46E5; color: #3730A3; }
+    .word-tile.placed {
+      background: #EEF2FF;
+      border-color: #6366F1;
+      color: #312E81;
+      box-shadow: 0 3px 0 #818CF8;
+    }
+
+    /* Silly Monster */
+    .monster-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .monster-emoji { font-size: 3.6rem; line-height: 1; }
+    .monster-actions {
+      width: 100%;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    .cta-amber { background: #F59E0B; color: #FFFFFF; }
+    .cta-amber:hover:not(:disabled) { background: #D97706; }
+    .cta-rose { background: #EF4444; color: #FFFFFF; }
+    .cta-rose:hover:not(:disabled) { background: #DC2626; }
+  </style>
+</head>
+<body>
+  <!-- =========================================================================
+       SMARTBOARD HOST VIEW (DEFAULT)
+       ========================================================================= -->
+  <div id="hostView" class="host-shell">
+    <header class="host-header">
+      <div class="brand-wrap">
+        <div id="hostBrandIcon" class="brand-icon"></div>
+        <div>
+          <div id="hostBrandTitle" class="brand-title">Animal Bomb / 動物炸彈</div>
+          <div id="hostSessionSub" class="brand-sub">Session: PLAY24 • Click any student to test iPad view</div>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <button id="btnToggleTimer" type="button" class="pill-btn btn-neutral btn-press">
+          <span class="btn-icon">⏱️</span>
+          <span class="bi-stack">
+            <span class="bi-en">Timer</span>
+            <span class="bi-zh">計時器</span>
+          </span>
+        </button>
+
+        <button id="btnFreezeAll" type="button" class="pill-btn btn-freeze btn-press">
+          <span id="freezeBtnIcon" class="btn-icon">❄️</span>
+          <span class="bi-stack">
+            <span id="freezeBtnEn" class="bi-en">Freeze All</span>
+            <span id="freezeBtnZh" class="bi-zh">全部暫停</span>
+          </span>
+        </button>
+
+        <div class="tools-wrap">
+          <button id="btnTools" type="button" class="pill-btn btn-neutral btn-press">
+            <span class="btn-icon">⚙️</span>
+            <span class="bi-stack">
+              <span class="bi-en">Tools</span>
+              <span class="bi-zh">工具</span>
+            </span>
+          </button>
+
+          <div id="toolsMenu" class="tools-menu hidden">
+            <button id="toolPreviewStudent" type="button" class="tools-item">
+              <span class="btn-icon">📱</span>
+              <span class="bi-stack">
+                <span class="bi-en">Preview Student iPad</span>
+                <span class="bi-zh">預覽學生畫面</span>
+              </span>
+            </button>
+
+            <button id="toolPreviewBonus" type="button" class="tools-item">
+              <span class="btn-icon">🎮</span>
+              <span class="bi-stack">
+                <span class="bi-en">Preview All 4 Bonus Games</span>
+                <span class="bi-zh">預覽 4 款進階練習遊戲</span>
+              </span>
+            </button>
+
+            <button id="toolToggleProMode" type="button" class="tools-item">
+              <span id="proModeIcon" class="btn-icon">⭐</span>
+              <span class="bi-stack">
+                <span id="proModeEn" class="bi-en">Pro Mode: Auto (R2+)</span>
+                <span class="bi-zh">進階隱藏單字模式</span>
+              </span>
+            </button>
+
+            <button id="toolTogglePlayAgain" type="button" class="tools-item">
+              <span id="playAgainIcon" class="btn-icon">✅</span>
+              <span class="bi-stack">
+                <span id="playAgainEn" class="bi-en">Allow Play Again: ON</span>
+                <span class="bi-zh">允許各組自行再玩一局</span>
+              </span>
+            </button>
+
+            <button id="toolResetAll" type="button" class="tools-item danger">
+              <span class="btn-icon">🔄</span>
+              <span class="bi-stack">
+                <span class="bi-en">Reset All Groups</span>
+                <span class="bi-zh">重設所有組別</span>
+              </span>
+            </button>
+
+            <div class="tools-divider"></div>
+
+            <button id="toolBackLobby" type="button" class="tools-item">
+              <span class="btn-icon">🏠</span>
+              <span class="bi-stack">
+                <span class="bi-en">Back to Lobby</span>
+                <span class="bi-zh">返回座位大廳</span>
+              </span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Collapsible Timer Bar -->
+    <section id="hostTimerBar" class="timer-bar hidden" aria-label="Game Timer">
+      <div id="hostTimerDisplay" class="timer-readout">05:00</div>
+      <div class="timer-track">
+        <div id="hostTimerFill" class="timer-fill"></div>
+      </div>
+      <div class="timer-controls">
+        <button type="button" class="timer-chip btn-press" data-preset="180">3m</button>
+        <button type="button" class="timer-chip btn-press" data-preset="300">5m</button>
+        <button type="button" class="timer-chip btn-press" data-preset="480">8m</button>
+        <button type="button" class="timer-chip btn-press" data-preset="600">10m</button>
+        <button type="button" class="timer-chip btn-press" data-delta="-30">-30s</button>
+        <button type="button" class="timer-chip btn-press" data-delta="30">+30s</button>
+        <button id="btnTimerStartPause" type="button" class="timer-chip primary btn-press">
+          <span id="timerStartIcon">▶</span>
+          <span id="timerStartLabel">Start 開始</span>
+        </button>
+        <button id="btnTimerReset" type="button" class="timer-chip btn-press">↺ Reset 重設</button>
+      </div>
+    </section>
+
+    <!-- 2x3 Color-Coded Group Grid -->
+    <main id="hostGroupsGrid" class="groups-grid" aria-label="Game Groups"></main>
+  </div>
+
+  <!-- =========================================================================
+       STUDENT IPAD VIEW
+       ========================================================================= -->
+  <div id="playerView" class="player-shell hidden">
+    <header class="player-topbar">
+      <div class="player-identity">
+        <span id="playerGroupBadge" class="group-badge-pill">G1 第1組</span>
+        <span id="playerMeName" class="me-name-pill">🐶 Maya</span>
+        <span id="playerMeScore" class="stat-pill">⭐ 0</span>
+        <span id="playerGroupPairs" class="stat-pill">0 / 12 Pairs</span>
+        <span id="playerTimerPill" class="player-timer-pill hidden">⏱️ 05:00</span>
+      </div>
+      <select id="viewSwitcher" class="view-switcher" aria-label="Switch View"></select>
+    </header>
+
+    <!-- Live Action Banner for Waiting Teammates -->
+    <div id="liveActionBanner" class="live-action-banner hidden"></div>
+
+    <div id="playerInstruction" class="instruction-banner">Waiting...</div>
+
+    <div class="section-label">
+      <span>👥 Teammates / 組員</span>
+      <span id="teammateHint">Auto-asks next teammate / 自動問下一位組員</span>
+    </div>
+    <section id="teammatesRow" class="teammates-row"></section>
+
+    <section class="hand-panel">
+      <div class="section-label">
+        <span>🃏 Your Cards / 你的手牌</span>
+        <span id="handCountLabel">0 cards</span>
+      </div>
+      <div id="playerHandGrid" class="hand-grid"></div>
+    </section>
+  </div>
+
+  <!-- =========================================================================
+       MODALS & OVERLAYS
+       ========================================================================= -->
+  <!-- 1. ESL Speaking Prompt Modal (with 🔊 Tap-to-Listen + 1.5s Cooldown) -->
+  <div id="promptModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:center;">
+        <div class="prompt-helper">🗣️ Say it out loud! / 大聲唸出來！</div>
+        <div id="promptProBadge" class="pro-badge hidden">⭐ Pro Mode</div>
+      </div>
+      <div id="promptContext" class="prompt-context">Ask teammate:</div>
+      <div id="promptCardPreview" class="hidden"></div>
+      <div class="prompt-sentence-row">
+        <div id="promptSentence" class="prompt-sentence">"Do you have a rabbit?"</div>
+        <button id="btnSpeakPrompt" type="button" class="tts-btn btn-press" title="Listen / 聽發音">🔊</button>
+      </div>
+      <button id="btnPromptConfirm" type="button" class="big-cta cta-green btn-press">
+        <span id="promptCooldownFill" class="cta-cooldown-fill"></span>
+        <span id="promptConfirmText" style="position:relative;z-index:1;">I said it! Ask! / 我唸完了！發問！</span>
+      </button>
+      <button id="btnPromptCancel" type="button" class="big-cta cta-slate btn-press hidden" style="padding:10px;font-size:0.94rem;">
+        Cancel / 取消
+      </button>
+    </div>
+  </div>
+
+  <!-- 2. Go Fish Hidden Draw Modal -->
+  <div id="goFishModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card" style="max-width:540px;">
+      <div class="prompt-helper">🎣 Go Fish! / 抽一張牌！</div>
+      <div id="goFishTitle" style="font-size:1.15rem;font-weight:900;">Pick 1 hidden card from teammate</div>
+      <div id="goFishCardsGrid" class="hidden-cards-grid"></div>
+    </div>
+  </div>
+
+  <!-- 3. Pair Celebration Overlay -->
+  <div id="pairModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="prompt-helper" style="background:#DCFCE7;color:#166534;">✨ Match! / 配對成功！</div>
+      <div id="pairShowcase" class="pair-showcase"></div>
+      <div id="pairTitle" style="font-size:1.55rem;font-weight:900;color:#15803D;">+1 Point! / 得 1 分！</div>
+      <button id="btnPairOk" type="button" class="big-cta cta-green btn-press">
+        Awesome! / 太棒了！
+      </button>
+    </div>
+  </div>
+
+  <!-- 4. Game Over / Bomb Reveal Modal -->
+  <div id="gameOverModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div id="gameOverCardShowcase" class="hidden"></div>
+      <div id="gameOverTitle" style="font-size:1.65rem;font-weight:900;">🎉 Safe!</div>
+      <div id="gameOverSub" style="font-size:0.95rem;font-weight:800;color:var(--text-muted);">All 12 pairs matched!</div>
+      <div id="gameOverLeaderboard" class="leaderboard-list"></div>
+      <button id="btnGameOverBonus" type="button" class="big-cta cta-amber btn-press">
+        🎮 Bonus Practice Games / 練習小遊戲
+      </button>
+      <button id="btnGameOverRestart" type="button" class="big-cta cta-indigo btn-press">
+        🔄 Play Again / 再玩一局
+      </button>
+      <div id="gameOverWaitMsg" class="hidden" style="font-size:0.86rem;font-weight:800;color:#64748B;">
+        ⏳ Waiting for teacher... / 等待老師指示...
+      </div>
+    </div>
+  </div>
+
+  <!-- 4b. Fast-Finisher Bonus Arcade Modal (All 4 Embedded Options) -->
+  <div id="bonusModal" class="modal-backdrop bonus-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card bonus-card">
+      <div class="bonus-header">
+        <div class="bonus-title">🎮 Fast-Finisher Arcade / 進階練習</div>
+        <div style="display:flex;align-items:center;gap:8px;">
+          <span id="bonusStreakPill" class="streak-pill">🔥 0</span>
+          <button id="btnCloseBonus" type="button" class="bonus-close-btn btn-press">Close 關閉</button>
+        </div>
+      </div>
+
+      <div id="bonusTabs" class="bonus-tabs">
+        <button type="button" class="bonus-tab active btn-press" data-bonus-tab="detective">
+          <span>🕵️</span><span>Detective</span>
+        </button>
+        <button type="button" class="bonus-tab btn-press" data-bonus-tab="builder">
+          <span>🧩</span><span>Builder</span>
+        </button>
+        <button type="button" class="bonus-tab btn-press" data-bonus-tab="monster">
+          <span>🤪</span><span>Monster</span>
+        </button>
+        <button type="button" class="bonus-tab btn-press" data-bonus-tab="pro">
+          <span>⭐</span><span>Pro Mode</span>
+        </button>
+      </div>
+
+      <div id="bonusStage" class="bonus-stage"></div>
+    </div>
+  </div>
+
+  <!-- 5. Teacher Freeze Overlay (Student iPads) -->
+  <div id="freezeOverlay" class="freeze-overlay hidden">
+    <div class="freeze-box">
+      <div style="font-size:3.6rem;line-height:1;">❄️</div>
+      <div style="font-size:1.85rem;font-weight:900;">Eyes on the Teacher!</div>
+      <div style="font-size:1.25rem;font-weight:800;color:#BAE6FD;">請看老師！遊戲暫停中</div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="toast hidden"></div>
+
+  <!-- =========================================================================
+       SELF-CONTAINED VANILLA JS GAME ENGINE
+       ========================================================================= -->
+  <script>
+    (function () {
+      'use strict';
+
+      /* -----------------------------------------------------------------------
+         1. CONSTANTS, SUIT PALETTE, DECK PRESETS & CUSTOM INLINE SVGs
+         ----------------------------------------------------------------------- */
+      const GROUP_THEMES = [
+        { id: 'G1', zh: '第1組', color: '#EF4444', soft: '#FEF2F2' },
+        { id: 'G2', zh: '第2組', color: '#F97316', soft: '#FFF7ED' },
+        { id: 'G3', zh: '第3組', color: '#22C55E', soft: '#F0FDF4' },
+        { id: 'G4', zh: '第4組', color: '#0EA5E9', soft: '#F0F9FF' },
+        { id: 'G5', zh: '第5組', color: '#A855F7', soft: '#FAF5FF' },
+        { id: 'G6', zh: '第6組', color: '#EC4899', soft: '#FDF2F8' }
+      ];
+
+      const SUIT_STYLES = [
+        { bg: '#FFF0F5', border: '#EC4899', banner: '#DB2777', dot: 'rgba(236,72,153,0.22)' },
+        { bg: '#FEFCE8', border: '#EAB308', banner: '#CA8A04', dot: 'rgba(234,179,8,0.24)' },
+        { bg: '#FFF7ED', border: '#F97316', banner: '#EA580C', dot: 'rgba(249,115,22,0.22)' },
+        { bg: '#F0F9FF', border: '#0EA5E9', banner: '#0284C7', dot: 'rgba(14,165,233,0.22)' },
+        { bg: '#F0FDFA', border: '#14B8A6', banner: '#0D9488', dot: 'rgba(20,184,166,0.22)' },
+        { bg: '#F0FDF4', border: '#22C55E', banner: '#16A34A', dot: 'rgba(34,197,94,0.22)' }
+      ];
+
+      const CARD_SVGS = {
+        rabbit: '<svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">' +
+          '<ellipse cx="23" cy="18" rx="6" ry="15" transform="rotate(-10 23 18)" fill="#F9A8D4" stroke="#9D174D" stroke-width="2.5"/>' +
+          '<ellipse cx="23" cy="19" rx="3" ry="10" transform="rotate(-10 23 19)" fill="#FCE7F3"/>' +
+          '<ellipse cx="41" cy="18" rx="6" ry="15" transform="rotate(10 41 18)" fill="#F9A8D4" stroke="#9D174D" stroke-width="2.5"/>' +
+          '<ellipse cx="41" cy="19" rx="3" ry="10" transform="rotate(10 41 19)" fill="#FCE7F3"/>' +
+          '<circle cx="32" cy="40" r="18" fill="#FFF1F2" stroke="#9D174D" stroke-width="2.5"/>' +
+          '<circle cx="25" cy="37" r="2.8" fill="#1E293B"/><circle cx="39" cy="37" r="2.8" fill="#1E293B"/>' +
+          '<circle cx="24" cy="36" r="1" fill="#FFFFFF"/><circle cx="38" cy="36" r="1" fill="#FFFFFF"/>' +
+          '<ellipse cx="20" cy="43" rx="3.2" ry="2" fill="#F472B6" opacity="0.65"/>' +
+          '<ellipse cx="44" cy="43" rx="3.2" ry="2" fill="#F472B6" opacity="0.65"/>' +
+          '<polygon points="29,41 35,41 32,45" fill="#EC4899"/>' +
+          '<path d="M28 47 Q32 51 36 47" stroke="#9D174D" stroke-width="2.2" stroke-linecap="round" fill="none"/>' +
+        '</svg>',
+
+        cat: '<svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">' +
+          '<polygon points="14,32 16,10 30,22" fill="#FBBF24" stroke="#92400E" stroke-width="2.5" stroke-linejoin="round"/>' +
+          '<polygon points="50,32 48,10 34,22" fill="#FBBF24" stroke="#92400E" stroke-width="2.5" stroke-linejoin="round"/>' +
+          '<polygon points="17,27 18,15 26,22" fill="#FDE68A"/>' +
+          '<polygon points="47,27 46,15 38,22" fill="#FDE68A"/>' +
+          '<ellipse cx="32" cy="39" rx="20" ry="17" fill="#FCD34D" stroke="#92400E" stroke-width="2.5"/>' +
+          '<path d="M32 22 V29 M27 23 L29 28 M37 23 L35 28" stroke="#D97706" stroke-width="2.4" stroke-linecap="round"/>' +
+          '<circle cx="24" cy="37" r="3" fill="#1E293B"/><circle cx="40" cy="37" r="3" fill="#1E293B"/>' +
+          '<circle cx="23" cy="36" r="1" fill="#FFFFFF"/><circle cx="39" cy="36" r="1" fill="#FFFFFF"/>' +
+          '<polygon points="29,42 35,42 32,46" fill="#F97316"/>' +
+          '<path d="M27 48 Q32 52 37 48" stroke="#92400E" stroke-width="2.2" stroke-linecap="round" fill="none"/>' +
+          '<path d="M10 40 L20 42 M10 45 L20 45 M54 40 L44 42 M54 45 L44 45" stroke="#92400E" stroke-width="2" stroke-linecap="round"/>' +
+        '</svg>',
+
+        dog: '<svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">' +
+          '<ellipse cx="14" cy="35" rx="7" ry="14" transform="rotate(14 14 35)" fill="#C2410C" stroke="#7C2D12" stroke-width="2.5"/>' +
+          '<ellipse cx="50" cy="35" rx="7" ry="14" transform="rotate(-14 50 35)" fill="#C2410C" stroke="#7C2D12" stroke-width="2.5"/>' +
+          '<circle cx="32" cy="36" r="19" fill="#FDBA74" stroke="#7C2D12" stroke-width="2.5"/>' +
+          '<ellipse cx="32" cy="43" rx="11" ry="8" fill="#FFF7ED"/>' +
+          '<circle cx="24" cy="32" r="3" fill="#1E293B"/><circle cx="40" cy="32" r="3" fill="#1E293B"/>' +
+          '<circle cx="23" cy="31" r="1" fill="#FFFFFF"/><circle cx="39" cy="31" r="1" fill="#FFFFFF"/>' +
+          '<ellipse cx="32" cy="39" rx="4.5" ry="3.2" fill="#431407"/>' +
+          '<path d="M27 45 Q32 49 37 45" stroke="#7C2D12" stroke-width="2.2" stroke-linecap="round" fill="none"/>' +
+          '<path d="M30 47 Q32 53 34 47" fill="#FB7185" stroke="#7C2D12" stroke-width="1.6"/>' +
+        '</svg>',
+
+        bird: '<svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">' +
+          '<path d="M32 10 Q36 16 32 19 Q28 15 32 10 Z" fill="#0284C7"/>' +
+          '<ellipse cx="15" cy="39" rx="8" ry="11" transform="rotate(24 15 39)" fill="#0284C7" stroke="#075985" stroke-width="2.5"/>' +
+          '<ellipse cx="49" cy="39" rx="8" ry="11" transform="rotate(-24 49 39)" fill="#0284C7" stroke="#075985" stroke-width="2.5"/>' +
+          '<circle cx="32" cy="36" r="18" fill="#38BDF8" stroke="#075985" stroke-width="2.5"/>' +
+          '<ellipse cx="32" cy="44" rx="11" ry="9" fill="#E0F2FE"/>' +
+          '<circle cx="25" cy="32" r="3" fill="#1E293B"/><circle cx="39" cy="32" r="3" fill="#1E293B"/>' +
+          '<circle cx="24" cy="31" r="1" fill="#FFFFFF"/><circle cx="38" cy="31" r="1" fill="#FFFFFF"/>' +
+          '<polygon points="27,36 37,36 32,43" fill="#F59E0B" stroke="#92400E" stroke-width="2" stroke-linejoin="round"/>' +
+        '</svg>',
+
+        fish: '<svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">' +
+          '<polygon points="44,32 58,18 58,46" fill="#14B8A6" stroke="#115E59" stroke-width="2.5" stroke-linejoin="round"/>' +
+          '<path d="M24 17 Q32 8 38 18" fill="#2DD4BF" stroke="#115E59" stroke-width="2.5" stroke-linejoin="round"/>' +
+          '<ellipse cx="29" cy="33" rx="20" ry="15" fill="#2DD4BF" stroke="#115E59" stroke-width="2.5"/>' +
+          '<path d="M29 19 Q34 33 29 47" stroke="#0D9488" stroke-width="3" stroke-linecap="round" fill="none"/>' +
+          '<path d="M37 21 Q41 33 37 45" stroke="#0D9488" stroke-width="3" stroke-linecap="round" fill="none"/>' +
+          '<circle cx="19" cy="29" r="3.5" fill="#FFFFFF" stroke="#115E59" stroke-width="1.8"/>' +
+          '<circle cx="18.5" cy="29" r="1.8" fill="#1E293B"/>' +
+          '<path d="M12 37 Q16 40 20 38" stroke="#115E59" stroke-width="2.2" stroke-linecap="round" fill="none"/>' +
+          '<circle cx="8" cy="20" r="2.5" fill="#99F6E4" stroke="#0D9488" stroke-width="1.5"/>' +
+          '<circle cx="12" cy="13" r="1.8" fill="#99F6E4" stroke="#0D9488" stroke-width="1.5"/>' +
+        '</svg>',
+
+        turtle: '<svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">' +
+          '<ellipse cx="16" cy="46" rx="6" ry="5" fill="#86EFAC" stroke="#166534" stroke-width="2.5"/>' +
+          '<ellipse cx="48" cy="46" rx="6" ry="5" fill="#86EFAC" stroke="#166534" stroke-width="2.5"/>' +
+          '<circle cx="51" cy="32" r="9" fill="#86EFAC" stroke="#166534" stroke-width="2.5"/>' +
+          '<circle cx="53" cy="30" r="2" fill="#1E293B"/>' +
+          '<path d="M51 35 Q54 37 57 35" stroke="#166534" stroke-width="1.8" stroke-linecap="round" fill="none"/>' +
+          '<path d="M11 43 C11 22, 47 22, 47 43 Z" fill="#22C55E" stroke="#166534" stroke-width="2.5"/>' +
+          '<polygon points="29,26 36,33 33,41 25,41 22,33" fill="#4ADE80" stroke="#166534" stroke-width="2"/>' +
+          '<rect x="9" y="42" width="40" height="5" rx="2.5" fill="#FEF08A" stroke="#166534" stroke-width="2.2"/>' +
+        '</svg>',
+
+        bomb: '<svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">' +
+          '<path d="M36 18 C39 10, 48 10, 50 15" stroke="#92400E" stroke-width="3.5" stroke-linecap="round" fill="none"/>' +
+          '<polygon points="52,7 54,13 60,13 55,17 57,23 52,19 47,23 49,17 44,13 50,13" fill="#FACC15" stroke="#EF4444" stroke-width="1.8"/>' +
+          '<rect x="26" y="16" width="12" height="7" rx="2.5" fill="#475569" stroke="#0F172A" stroke-width="2.5"/>' +
+          '<circle cx="31" cy="39" r="18" fill="#1E293B" stroke="#0F172A" stroke-width="2.8"/>' +
+          '<path d="M21 31 A12 12 0 0 1 30 25" stroke="#94A3B8" stroke-width="3" stroke-linecap="round" fill="none"/>' +
+          '<path d="M23 39 L28 43 M28 39 L23 43 M34 39 L39 43 M39 39 L34 43" stroke="#FCA5A5" stroke-width="2.4" stroke-linecap="round"/>' +
+        '</svg>'
+      };
+
+      const DECK_DEFINITIONS = {
+        animals: [
+          { id: 'c0', word: 'rabbit', svg: CARD_SVGS.rabbit },
+          { id: 'c1', word: 'cat',    svg: CARD_SVGS.cat },
+          { id: 'c2', word: 'dog',    svg: CARD_SVGS.dog },
+          { id: 'c3', word: 'bird',   svg: CARD_SVGS.bird },
+          { id: 'c4', word: 'fish',   svg: CARD_SVGS.fish },
+          { id: 'c5', word: 'turtle', svg: CARD_SVGS.turtle }
+        ],
+        food: [
+          { id: 'c0', word: 'apple', emoji: '🍎' },
+          { id: 'c1', word: 'pizza', emoji: '🍕' },
+          { id: 'c2', word: 'cake',  emoji: '🎂' },
+          { id: 'c3', word: 'milk',  emoji: '🥛' },
+          { id: 'c4', word: 'egg',   emoji: '🥚' },
+          { id: 'c5', word: 'bread', emoji: '🍞' }
+        ],
+        classroom: [
+          { id: 'c0', word: 'book',  emoji: '📖' },
+          { id: 'c1', word: 'pen',   emoji: '🖊️' },
+          { id: 'c2', word: 'ruler', emoji: '📏' },
+          { id: 'c3', word: 'bag',   emoji: '🎒' },
+          { id: 'c4', word: 'desk',  emoji: '🪑' },
+          { id: 'c5', word: 'clock', emoji: '⏰' }
+        ],
+        custom: [
+          { id: 'c0', word: 'star', emoji: '⭐' },
+          { id: 'c1', word: 'moon', emoji: '🌙' },
+          { id: 'c2', word: 'sun',  emoji: '☀️' },
+          { id: 'c3', word: 'tree', emoji: '🌳' },
+          { id: 'c4', word: 'car',  emoji: '🚗' },
+          { id: 'c5', word: 'bus',  emoji: '🚌' }
+        ]
+      };
+
+      const DEMO_ROSTER = [
+        [{ seat: 'i1', name: 'Maya', avatar: '🐶' }, { seat: 'i2', name: 'Leo', avatar: '🐱' }, { seat: 'i3', name: 'Mia', avatar: '🐼' }, { seat: 'i4', name: 'Noah', avatar: '🦊' }],
+        [{ seat: 'i1', name: 'Emma', avatar: '🐰' }, { seat: 'i2', name: 'Lucas', avatar: '🦁' }, { seat: 'i3', name: 'Chloe', avatar: '🐸' }, { seat: 'i4', name: 'Ethan', avatar: '🐧' }],
+        [{ seat: 'i1', name: 'Sofia', avatar: '🐱' }, { seat: 'i2', name: 'Liam', avatar: '🐶' }, { seat: 'i3', name: 'Zoe', avatar: '🦊' }, { seat: 'i4', name: 'Owen', avatar: '🐼' }],
+        [{ seat: 'i1', name: 'Aria', avatar: '🐧' }, { seat: 'i2', name: 'Kai', avatar: '🦁' }, { seat: 'i3', name: 'Ella', avatar: '🐰' }, { seat: 'i4', name: 'Sam', avatar: '🐸' }],
+        [{ seat: 'i1', name: 'Ruby', avatar: '🐼' }, { seat: 'i2', name: 'Finn', avatar: '🐶' }, { seat: 'i3', name: 'Nora', avatar: '🐱' }, { seat: 'i4', name: 'Max', avatar: '🦊' }],
+        [{ seat: 'i1', name: 'Jade', avatar: '🐸' }, { seat: 'i2', name: 'Ezra', avatar: '🐧' }, { seat: 'i3', name: 'Mila', avatar: '🐰' }, { seat: 'i4', name: 'Ben', avatar: '🦁' }]
+      ];
+
+      /* -----------------------------------------------------------------------
+         2. URL PARAMETERS, AUTO-REJOIN & SYNC ADAPTER (Local + Firebase REST)
+         ----------------------------------------------------------------------- */
+      const params = new URLSearchParams(window.location.search);
+      const sessionCode = (params.get('session') || 'PLAY24').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8) || 'PLAY24';
+      const urlRole = params.get('role') === 'player' ? 'player' : 'host';
+      let urlGroup = (params.get('group') || 'G1').toUpperCase();
+      let urlSeat = (params.get('seat') || 'i1').toLowerCase();
+
+      const GAME_STORAGE_KEY = 'esl_card_game_v3_' + sessionCode;
+      const LOBBY_STORAGE_KEY = 'esl_classroom_session_' + sessionCode;
+      const REJOIN_KEY = 'esl_student_rejoin';
+      const FIREBASE_KEY = 'esl_firebase_rtdb_url';
+
+      // Auto-configure Firebase URL from handoff link (?fb=...) so iPads keep the exact same DB
+      (function syncFirebaseFromUrlParam() {
+        const fbParam = (params.get('fb') || '').trim();
+        if (!fbParam) return;
+        const normalized = /^https?:\/\//i.test(fbParam)
+          ? fbParam.replace(/\/+$/, '')
+          : ('https://' + fbParam.replace(/^\/+|\/+$/g, ''));
+        try { window.localStorage.setItem(FIREBASE_KEY, normalized); } catch (e) {}
+      })();
+
+      // Auto-rejoin fallback if student refreshed without group/seat params
+      if (urlRole === 'player' && (!params.get('group') || !params.get('seat'))) {
+        try {
+          const saved = JSON.parse(window.localStorage.getItem(REJOIN_KEY) || 'null');
+          if (saved && saved.session === sessionCode && saved.group && saved.seat) {
+            urlGroup = saved.group.toUpperCase();
+            urlSeat = saved.seat.toLowerCase();
+          }
+        } catch (e) {}
+      }
+
+      function getFirebaseUrl() {
+        try {
+          return (window.localStorage.getItem(FIREBASE_KEY) || '').trim().replace(/\/+$/, '');
+        } catch (e) {
+          return '';
+        }
+      }
+
+      function getCompactFirebaseParam() {
+        const fbUrl = getFirebaseUrl();
+        if (!fbUrl) return '';
+        return '&fb=' + encodeURIComponent(fbUrl.replace(/^https?:\/\//i, ''));
+      }
+
+      // Firebase RTDB strips empty arrays (hand: []) and null fields; restore safe structure
+      function normalizeGameState(raw) {
+        if (!raw || !Array.isArray(raw.groups)) return raw;
+        raw.groups = raw.groups.map(function (g) {
+          if (!g) return g;
+          g.players = (Array.isArray(g.players) ? g.players : []).map(function (p) {
+            return Object.assign({}, p, {
+              hand: Array.isArray(p.hand) ? p.hand : [],
+              pairs: Number(p.pairs) || 0
+            });
+          });
+          if (typeof g.pendingAction === 'undefined') g.pendingAction = null;
+          if (typeof g.loserIdx === 'undefined') g.loserIdx = null;
+          if (typeof g.lastBanner !== 'string') g.lastBanner = '';
+          g.round = Number(g.round) || 1;
+          return g;
+        });
+        if (!raw.proMode) raw.proMode = 'auto';
+        return raw;
+      }
+
+      function loadLobbyConfig() {
+        try {
+          const raw = window.localStorage.getItem(LOBBY_STORAGE_KEY);
+          return raw ? JSON.parse(raw) : null;
+        } catch (e) {
+          return null;
+        }
+      }
+
+      function getActiveDeckItems() {
+        const lobby = loadLobbyConfig();
+        const deckId = (lobby && lobby.deckId && DECK_DEFINITIONS[lobby.deckId]) ? lobby.deckId : 'animals';
+        const base = DECK_DEFINITIONS[deckId];
+        return base.map(function (item, idx) {
+          const customWord = (deckId === 'custom' && lobby && Array.isArray(lobby.customWords) && lobby.customWords[idx])
+            ? lobby.customWords[idx]
+            : item.word;
+          return Object.assign({}, item, {
+            word: customWord,
+            suit: SUIT_STYLES[idx % SUIT_STYLES.length]
+          });
+        });
+      }
+
+      let activeDeck = getActiveDeckItems();
+      function getDeckItemById(id) {
+        return activeDeck.find(function (d) { return d.id === id; }) || activeDeck[0];
+      }
+
+      const SyncAdapter = (function () {
+        let channel = null;
+        let lastLocalWriteAt = 0;
+        let lastRemoteJson = '';
+        try {
+          if (typeof BroadcastChannel !== 'undefined') {
+            channel = new BroadcastChannel(GAME_STORAGE_KEY);
+          }
+        } catch (e) { channel = null; }
+
+        function fetchRemote(callback, force) {
+          const fbUrl = getFirebaseUrl();
+          if (!fbUrl) return;
+          if (!force && Date.now() - lastLocalWriteAt < 900) return;
+          fetch(fbUrl + '/games/' + encodeURIComponent(sessionCode) + '.json')
+            .then(function (r) { return r.ok ? r.json() : null; })
+            .then(function (remote) {
+              if (!remote || !Array.isArray(remote.groups)) return;
+              const normalized = normalizeGameState(remote);
+              const snap = JSON.stringify(normalized);
+              if (force || snap !== lastRemoteJson) {
+                lastRemoteJson = snap;
+                callback(normalized);
+              }
+            })
+            .catch(function () {});
+        }
+
+        return {
+          load: function () {
+            try {
+              const raw = window.localStorage.getItem(GAME_STORAGE_KEY);
+              return raw ? normalizeGameState(JSON.parse(raw)) : null;
+            } catch (e) { return null; }
+          },
+          save: function (data) {
+            lastLocalWriteAt = Date.now();
+            try { window.localStorage.setItem(GAME_STORAGE_KEY, JSON.stringify(data)); } catch (e) {}
+            try { if (channel) channel.postMessage(data); } catch (e) {}
+            const fbUrl = getFirebaseUrl();
+            if (fbUrl) {
+              try {
+                fetch(fbUrl + '/games/' + encodeURIComponent(sessionCode) + '.json', {
+                  method: 'PUT',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify(data)
+                }).catch(function () {});
+              } catch (e) {}
+            }
+          },
+          fetchRemote: fetchRemote,
+          subscribe: function (callback) {
+            if (channel) {
+              channel.onmessage = function (ev) {
+                if (ev.data && Array.isArray(ev.data.groups)) callback(normalizeGameState(ev.data));
+              };
+            }
+            window.addEventListener('storage', function (ev) {
+              if (ev.key === GAME_STORAGE_KEY && ev.newValue) {
+                try {
+                  const parsed = JSON.parse(ev.newValue);
+                  if (parsed && Array.isArray(parsed.groups)) callback(normalizeGameState(parsed));
+                } catch (e) {}
+              }
+            });
+            setInterval(function () { fetchRemote(callback, false); }, 1500);
+          }
+        };
+      })();
+
+      /* -----------------------------------------------------------------------
+         3. DECK, DEALING & PAIR LOGIC
+         ----------------------------------------------------------------------- */
+      function buildShuffledDeck() {
+        const deck = [{ id: 'bomb_0', type: 'bomb' }];
+        activeDeck.forEach(function (item) {
+          for (let i = 0; i < 4; i++) {
+            deck.push({
+              id: item.id + '_' + i + '_' + Math.random().toString(36).slice(2, 6),
+              type: item.id
+            });
+          }
+        });
+        for (let i = deck.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          const tmp = deck[i];
+          deck[i] = deck[j];
+          deck[j] = tmp;
+        }
+        return deck;
+      }
+
+      function clearPairsFromHand(hand) {
+        const counts = {};
+        const matchedTypes = [];
+        const remaining = [];
+
+        hand.forEach(function (card) {
+          if (card.type === 'bomb') {
+            remaining.push(card);
+            return;
+          }
+          if (!counts[card.type]) counts[card.type] = [card];
+          else counts[card.type].push(card);
+        });
+
+        Object.keys(counts).forEach(function (type) {
+          const list = counts[type];
+          while (list.length >= 2) {
+            list.pop();
+            list.pop();
+            matchedTypes.push(type);
+          }
+          if (list.length === 1) remaining.push(list[0]);
+        });
+
+        return { remaining: remaining, matchedTypes: matchedTypes };
+      }
+
+      function loadLobbyRosterForGroup(gIdx) {
+        try {
+          const lobby = loadLobbyConfig();
+          const gid = GROUP_THEMES[gIdx].id;
+          if (!lobby || !lobby.groups || !lobby.groups[gid] || !lobby.groups[gid].seats) return null;
+          const seatsObj = lobby.groups[gid].seats;
+          const seated = Object.keys(seatsObj)
+            .filter(function (sid) { return seatsObj[sid] && seatsObj[sid].name; })
+            .map(function (sid) {
+              return { seat: sid, name: seatsObj[sid].name, avatar: seatsObj[sid].avatar || '🐶' };
+            });
+          return seated.length >= 2 ? seated : null;
+        } catch (e) {
+          return null;
+        }
+      }
+
+      function createGroupState(gIdx, roundNum) {
+        const theme = GROUP_THEMES[gIdx];
+        const roster = loadLobbyRosterForGroup(gIdx) || DEMO_ROSTER[gIdx];
+        const deck = buildShuffledDeck();
+
+        const players = roster.map(function (r) {
+          return { seat: r.seat, name: r.name, avatar: r.avatar, hand: [], pairs: 0 };
+        });
+
+        deck.forEach(function (card, idx) {
+          players[idx % players.length].hand.push(card);
+        });
+
+        let totalPairs = 0;
+        players.forEach(function (p) {
+          const res = clearPairsFromHand(p.hand);
+          p.hand = res.remaining;
+          p.pairs += res.matchedTypes.length;
+          totalPairs += res.matchedTypes.length;
+        });
+
+        const group = {
+          id: theme.id,
+          zh: theme.zh,
+          round: roundNum || 1,
+          players: players,
+          turnIdx: 0,
+          totalPairs: totalPairs,
+          phase: 'choose', // 'choose' | 'respond' | 'gofish' | 'finished'
+          pendingAction: null,
+          lastBanner: '',
+          loserIdx: null
+        };
+
+        group.turnIdx = findNextPlayerWithCards(group, -1);
+        checkGroupFinished(group);
+        return group;
+      }
+
+      function createInitialState() {
+        const lobby = loadLobbyConfig();
+        return {
+          sessionCode: sessionCode,
+          title: (lobby && lobby.title) ? lobby.title : 'Animal Bomb / 動物炸彈',
+          returnToLobby: false,
+          allowPlayAgain: true,
+          proMode: 'auto', // 'auto' (Round 2+) | 'on' (Always) | 'off'
+          frozen: false,
+          timerVisible: false,
+          timerDuration: 300,
+          timerRemaining: 300,
+          timerRunning: false,
+          timerEndAt: null,
+          groups: GROUP_THEMES.map(function (_, idx) { return createGroupState(idx, 1); }),
+          updatedAt: Date.now()
+        };
+      }
+
+      /* -----------------------------------------------------------------------
+         4. APPLICATION STATE & LOCAL UI STATE
+         ----------------------------------------------------------------------- */
+      let state = SyncAdapter.load() || createInitialState();
+      const isTeacherPreview = (urlRole === 'host');
+      let currentRole = urlRole;
+      let activeGroupIdx = Math.max(0, GROUP_THEMES.findIndex(function (t) { return t.id === urlGroup; }));
+      let activeSeatId = urlSeat;
+
+      let selectedTargetIdx = null;
+      let selectedCardType = null;
+      let localAskModalOpen = false;
+      let localDrawOnlyModalOpen = false;
+      let pairCelebrationQueue = [];
+      let pairAutoCloseTimer = null;
+      let recentBombHolderKey = null;
+      let chimePlayedForZero = false;
+      let toastTimer = null;
+
+      // Cooldown & TTS state for ESL prompt modal
+      let currentPromptMode = null;
+      let currentPromptSpeech = '';
+      let activePromptKey = '';
+      let promptCooldownTimer = null;
+
+      /* -----------------------------------------------------------------------
+         5. UTILITIES, AUDIO, TTS & SAFE NAVIGATION
+         ----------------------------------------------------------------------- */
+      function escapeHtml(str) {
+        return String(str || '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      function showToast(msg) {
+        const el = document.getElementById('toast');
+        el.textContent = msg;
+        el.classList.remove('hidden');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(function () { el.classList.add('hidden'); }, 2500);
+      }
+
+      function safeNavigate(relativeUrl) {
+        try {
+          const proto = window.location.protocol;
+          const href = window.location.href || '';
+          const isRealPage = (proto === 'http:' || proto === 'https:' || proto === 'file:') &&
+            href.indexOf('about:') !== 0;
+          if (isRealPage) {
+            const resolved = new URL(relativeUrl, href).href;
+            if (resolved) {
+              window.location.href = resolved;
+              return true;
+            }
+          }
+        } catch (e) {}
+        showToast('🏠 Open ' + relativeUrl + ' (Preview cannot switch files / 預覽模式無法自動跳頁)');
+        return false;
+      }
+
+      function speakEnglish(text) {
+        try {
+          if (!('speechSynthesis' in window)) {
+            showToast('🔊 Audio not supported on this browser');
+            return;
+          }
+          window.speechSynthesis.cancel();
+          const utter = new SpeechSynthesisUtterance(text.replace(/"/g, ''));
+          utter.lang = 'en-US';
+          utter.rate = 0.85;
+          window.speechSynthesis.speak(utter);
+        } catch (e) {}
+      }
+
+      function playChime() {
+        try {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (!AudioCtx) return;
+          const ctx = new AudioCtx();
+          [523.25, 659.25, 783.99, 1046.5].forEach(function (freq, idx) {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.value = freq;
+            const t = ctx.currentTime + idx * 0.14;
+            gain.gain.setValueAtTime(0.001, t);
+            gain.gain.exponentialRampToValueAtTime(0.15, t + 0.03);
+            gain.gain.exponentialRampToValueAtTime(0.001, t + 0.5);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(t);
+            osc.stop(t + 0.55);
+          });
+        } catch (e) {}
+      }
+
+      function articleFor(word) {
+        const w = String(word || '').trim().toLowerCase();
+        if (!w) return 'a';
+        return /^[aeiou]/.test(w) ? 'an' : 'a';
+      }
+
+      function buildCardInnerHTML(type) {
+        if (type === 'bomb') {
+          return (
+            '<span class="card-corner tl">' + CARD_SVGS.bomb + '</span>' +
+            '<span class="card-medallion">' + CARD_SVGS.bomb + '</span>' +
+            '<span class="card-corner br">' + CARD_SVGS.bomb + '</span>' +
+            '<span class="card-banner">BOMB!</span>'
+          );
+        }
+        const item = getDeckItemById(type);
+        const art = item.svg ? item.svg : escapeHtml(item.emoji || '⭐');
+        return (
+          '<span class="card-corner tl">' + art + '</span>' +
+          '<span class="card-medallion">' + art + '</span>' +
+          '<span class="card-corner br">' + art + '</span>' +
+          '<span class="card-banner">' + escapeHtml(item.word) + '</span>'
+        );
+      }
+
+      function buildCardHTML(type, extraClass) {
+        if (type === 'bomb') {
+          return '<div class="play-card bomb-card ' + (extraClass || '') + '">' + buildCardInnerHTML('bomb') + '</div>';
+        }
+        const item = getDeckItemById(type);
+        const s = item.suit;
+        const styleStr = '--card-bg:' + s.bg + ';--card-border:' + s.border + ';--card-banner:' + s.banner + ';--card-dot:' + s.dot + ';';
+        return '<div class="play-card ' + (extraClass || '') + '" style="' + styleStr + '">' + buildCardInnerHTML(type) + '</div>';
+      }
+
+      function findNextPlayerWithCards(group, fromIdx) {
+        const n = group.players.length;
+        for (let step = 1; step <= n; step++) {
+          const idx = (fromIdx + step + n) % n;
+          if (group.players[idx].hand.length > 0) return idx;
+        }
+        return 0;
+      }
+
+      function getAutoTargetIdx(group, meIdx) {
+        const idx = findNextPlayerWithCards(group, meIdx);
+        return (idx !== meIdx && group.players[idx] && group.players[idx].hand.length > 0) ? idx : null;
+      }
+
+      function checkGroupFinished(group) {
+        if (group.totalPairs >= 12) {
+          group.phase = 'finished';
+          group.pendingAction = null;
+          const bombHolder = group.players.findIndex(function (p) {
+            return p.hand.some(function (c) { return c.type === 'bomb'; });
+          });
+          group.loserIdx = bombHolder >= 0 ? bombHolder : 0;
+          return true;
+        }
+        const withCards = group.players
+          .map(function (p, idx) { return { p: p, idx: idx }; })
+          .filter(function (x) { return x.p.hand.length > 0; });
+        if (withCards.length <= 1) {
+          group.phase = 'finished';
+          group.pendingAction = null;
+          group.loserIdx = withCards.length === 1 ? withCards[0].idx : 0;
+          return true;
+        }
+        return false;
+      }
+
+      function commitState() {
+        state.updatedAt = Date.now();
+        SyncAdapter.save(state);
+        renderAll();
+      }
+
+      /* -----------------------------------------------------------------------
+         6. GAMEPLAY ACTIONS
+         ----------------------------------------------------------------------- */
+      function commitAsk(gIdx, askerIdx, targetIdx, cardType) {
+        const group = state.groups[gIdx];
+        const asker = group.players[askerIdx];
+        const target = group.players[targetIdx];
+        const word = getDeckItemById(cardType).word;
+
+        group.phase = 'respond';
+        group.pendingAction = { askerIdx: askerIdx, targetIdx: targetIdx, cardType: cardType };
+        group.lastBanner = '🗣️ ' + asker.name + ' → ' + target.name + ': "Do you have ' + articleFor(word) + ' ' + word + '?"';
+        localAskModalOpen = false;
+        selectedTargetIdx = null;
+        selectedCardType = null;
+        commitState();
+      }
+
+      function commitDrawOnly(gIdx, askerIdx, targetIdx) {
+        const group = state.groups[gIdx];
+        const asker = group.players[askerIdx];
+        const target = group.players[targetIdx];
+        localDrawOnlyModalOpen = false;
+        selectedTargetIdx = null;
+        selectedCardType = null;
+        if (!target || target.hand.length === 0) return;
+
+        // Manual card picker: open face-down cards for the student to choose
+        group.phase = 'gofish';
+        group.pendingAction = { askerIdx: askerIdx, targetIdx: targetIdx, cardType: null };
+        group.lastBanner = '🎣 ' + asker.name + ' is picking 1 hidden card from ' + target.name + '...';
+        commitState();
+      }
+
+      function commitRespond(gIdx) {
+        const group = state.groups[gIdx];
+        if (!group.pendingAction) return;
+        const askerIdx = group.pendingAction.askerIdx;
+        const targetIdx = group.pendingAction.targetIdx;
+        const asker = group.players[askerIdx];
+        const target = group.players[targetIdx];
+        const cardType = group.pendingAction.cardType;
+
+        const matchIdx = target.hand.findIndex(function (c) { return c.type === cardType; });
+        if (matchIdx >= 0) {
+          const givenCard = target.hand.splice(matchIdx, 1)[0];
+          asker.hand.push(givenCard);
+
+          const res = clearPairsFromHand(asker.hand);
+          asker.hand = res.remaining;
+          if (res.matchedTypes.length > 0) {
+            asker.pairs += res.matchedTypes.length;
+            group.totalPairs += res.matchedTypes.length;
+            res.matchedTypes.forEach(function (t) {
+              pairCelebrationQueue.push({ cardType: t, playerName: asker.name });
+            });
+          }
+
+          group.lastBanner = '✨ ' + target.name + ': "Yes, I do!" (' + asker.name + ' +1 Point!)';
+          group.pendingAction = null;
+          if (!checkGroupFinished(group)) {
+            group.phase = 'choose';
+            group.turnIdx = findNextPlayerWithCards(group, group.turnIdx);
+          }
+          commitState();
+        } else {
+          // Manual card picker: let the asking student pick 1 hidden card from teammate
+          if (target.hand.length > 0) {
+            group.lastBanner = '🎣 ' + target.name + ': "No, I don\'t. Go fish!"';
+            group.phase = 'gofish';
+          } else {
+            group.lastBanner = '🎣 ' + target.name + ': "No, I don\'t."';
+            group.pendingAction = null;
+            if (!checkGroupFinished(group)) {
+              group.phase = 'choose';
+              group.turnIdx = findNextPlayerWithCards(group, askerIdx);
+            }
+          }
+          commitState();
+        }
+      }
+
+      function commitGoFishDraw(gIdx, cardIdx) {
+        const group = state.groups[gIdx];
+        if (!group.pendingAction) return;
+        const askerIdx = group.pendingAction.askerIdx;
+        const targetIdx = group.pendingAction.targetIdx;
+        const asker = group.players[askerIdx];
+        const target = group.players[targetIdx];
+
+        if (cardIdx < 0 || cardIdx >= target.hand.length) return;
+        const drawn = target.hand.splice(cardIdx, 1)[0];
+        asker.hand.push(drawn);
+
+        if (drawn.type === 'bomb') {
+          recentBombHolderKey = gIdx + '_' + asker.seat;
+          showToast('💣 Uh-oh! Someone drew the Bomb!');
+        }
+
+        const res = clearPairsFromHand(asker.hand);
+        asker.hand = res.remaining;
+        if (res.matchedTypes.length > 0) {
+          asker.pairs += res.matchedTypes.length;
+          group.totalPairs += res.matchedTypes.length;
+          res.matchedTypes.forEach(function (t) {
+            pairCelebrationQueue.push({ cardType: t, playerName: asker.name });
+          });
+          group.lastBanner = '✨ ' + asker.name + ' drew a match! (+1 Point!)';
+        } else {
+          group.lastBanner = '🃏 ' + asker.name + ' drew a hidden card from ' + target.name + '.';
+        }
+
+        group.pendingAction = null;
+        if (!checkGroupFinished(group)) {
+          group.phase = 'choose';
+          group.turnIdx = findNextPlayerWithCards(group, askerIdx);
+        }
+        commitState();
+      }
+
+      /* -----------------------------------------------------------------------
+         7. TIMER ENGINE
+         ----------------------------------------------------------------------- */
+      function getRemainingSeconds() {
+        if (state.timerRunning && state.timerEndAt) {
+          return Math.max(0, Math.ceil((state.timerEndAt - Date.now()) / 1000));
+        }
+        return Math.max(0, Math.round(state.timerRemaining));
+      }
+
+      function formatMMSS(sec) {
+        const m = Math.floor(sec / 60);
+        const s = sec % 60;
+        return String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
+      }
+
+      function updateTimerUI() {
+        const rem = getRemainingSeconds();
+        const pct = state.timerDuration > 0 ? Math.min(100, Math.max(0, (rem / state.timerDuration) * 100)) : 0;
+        const formatted = formatMMSS(rem);
+
+        document.getElementById('hostTimerDisplay').textContent = formatted;
+        document.getElementById('playerTimerPill').textContent = '⏱️ ' + formatted;
+
+        const fill = document.getElementById('hostTimerFill');
+        fill.style.width = pct + '%';
+        if (pct > 50) fill.style.backgroundColor = '#22C55E';
+        else if (pct >= 20) fill.style.backgroundColor = '#F59E0B';
+        else fill.style.backgroundColor = '#EF4444';
+
+        const bar = document.getElementById('hostTimerBar');
+        if (rem === 0 && state.timerDuration > 0) {
+          bar.classList.add('time-up');
+          if (state.timerRunning) {
+            state.timerRunning = false;
+            state.timerRemaining = 0;
+            state.timerEndAt = null;
+            if (!chimePlayedForZero) {
+              chimePlayedForZero = true;
+              playChime();
+              showToast('⏰ Time is up! / 時間到！');
+            }
+            SyncAdapter.save(state);
+          }
+        } else {
+          bar.classList.remove('time-up');
+          chimePlayedForZero = false;
+        }
+
+        document.getElementById('timerStartIcon').textContent = state.timerRunning ? '⏸' : '▶';
+        document.getElementById('timerStartLabel').textContent = state.timerRunning ? 'Pause 暫停' : 'Start 開始';
+      }
+
+      setInterval(updateTimerUI, 250);
+
+      /* -----------------------------------------------------------------------
+         8. RENDERING (HOST VIEW & STUDENT IPAD VIEW)
+         ----------------------------------------------------------------------- */
+      function renderAll() {
+        if (currentRole === 'player' && state.returnToLobby) {
+          safeNavigate('index.html?mode=player&session=' + encodeURIComponent(sessionCode) + getCompactFirebaseParam());
+        }
+
+        const hostView = document.getElementById('hostView');
+        const playerView = document.getElementById('playerView');
+
+        if (currentRole === 'host') {
+          hostView.classList.remove('hidden');
+          playerView.classList.add('hidden');
+          document.getElementById('freezeOverlay').classList.add('hidden');
+          hideAllPlayerModals();
+          renderHostView();
+        } else {
+          hostView.classList.add('hidden');
+          playerView.classList.remove('hidden');
+          renderPlayerView();
+        }
+        updateTimerUI();
+      }
+
+      function renderHostView() {
+        document.getElementById('hostBrandTitle').textContent = state.title || 'Animal Bomb / 動物炸彈';
+        document.getElementById('hostSessionSub').textContent =
+          'Session: ' + sessionCode + ' • Tap any student to open their iPad view';
+
+        document.getElementById('playAgainIcon').textContent = state.allowPlayAgain ? '✅' : '🚫';
+        document.getElementById('playAgainEn').textContent = state.allowPlayAgain ? 'Allow Play Again: ON' : 'Allow Play Again: OFF';
+
+        const pm = state.proMode || 'auto';
+        document.getElementById('proModeIcon').textContent = pm === 'off' ? '⚪' : '⭐';
+        document.getElementById('proModeEn').textContent =
+          pm === 'on' ? 'Pro Mode: Always ON' : (pm === 'off' ? 'Pro Mode: OFF' : 'Pro Mode: Auto (R2+)');
+
+        const timerBtn = document.getElementById('btnToggleTimer');
+        const timerBar = document.getElementById('hostTimerBar');
+        timerBtn.classList.toggle('btn-timer-active', state.timerVisible);
+        timerBtn.classList.toggle('btn-neutral', !state.timerVisible);
+        timerBar.classList.toggle('hidden', !state.timerVisible);
+
+        const freezeBtn = document.getElementById('btnFreezeAll');
+        freezeBtn.classList.toggle('btn-frozen-active', state.frozen);
+        freezeBtn.classList.toggle('btn-freeze', !state.frozen);
+        document.getElementById('freezeBtnIcon').textContent = state.frozen ? '☀️' : '❄️';
+        document.getElementById('freezeBtnEn').textContent = state.frozen ? 'Unfreeze' : 'Freeze All';
+        document.getElementById('freezeBtnZh').textContent = state.frozen ? '解除暫停' : '全部暫停';
+
+        const grid = document.getElementById('hostGroupsGrid');
+        grid.innerHTML = '';
+
+        state.groups.forEach(function (group, gIdx) {
+          const theme = GROUP_THEMES[gIdx];
+          const pct = Math.min(100, Math.round((group.totalPairs / 12) * 100));
+          const isFinished = group.phase === 'finished';
+          const turnPlayer = group.players[group.turnIdx] || group.players[0];
+          const loser = isFinished && group.loserIdx !== null ? group.players[group.loserIdx] : null;
+
+          const card = document.createElement('section');
+          card.className = 'group-card';
+          card.style.setProperty('--group-color', theme.color);
+          card.style.setProperty('--group-soft', theme.soft);
+
+          const chipsHtml = group.players.map(function (p, pIdx) {
+            const isTurn = !isFinished && pIdx === group.turnIdx;
+            const isLoser = isFinished && pIdx === group.loserIdx;
+            return (
+              '<button type="button" class="player-chip btn-press' +
+              (isTurn ? ' active-turn' : '') + (isLoser ? ' loser-chip' : '') +
+              '" data-open-group="' + gIdx + '" data-open-seat="' + p.seat + '">' +
+                '<span class="chip-left">' +
+                  '<span class="chip-avatar">' + p.avatar + '</span>' +
+                  '<span class="chip-name">' + escapeHtml(p.name) + '</span>' +
+                '</span>' +
+                '<span class="chip-right">' +
+                  '<span>🃏' + p.hand.length + '</span>' +
+                  '<span>⭐' + p.pairs + '</span>' +
+                '</span>' +
+              '</button>'
+            );
+          }).join('');
+
+          card.innerHTML =
+            '<div class="group-header" style="background:' + theme.color + ';">' +
+              '<div class="group-title-wrap">' +
+                '<span class="group-id">' + theme.id + '</span>' +
+                '<span class="group-zh">' + theme.zh + '</span>' +
+                ((group.round || 1) >= 2 ? '<span class="group-status-pill" style="background:rgba(255,255,255,0.28);">R' + group.round + ' ⭐</span>' : '') +
+              '</div>' +
+              '<span class="group-status-pill' + (isFinished ? ' finished' : '') + '">' +
+                (isFinished ? '💥 Finished! / 結束！' : (group.totalPairs + ' / 12 Pairs 配對')) +
+              '</span>' +
+            '</div>' +
+            '<div class="progress-row">' +
+              '<div class="progress-meta">' +
+                '<span>Pairs Matched / 已配對</span>' +
+                '<span>' + group.totalPairs + ' / 12</span>' +
+              '</div>' +
+              '<div class="progress-track">' +
+                '<div class="progress-fill" style="width:' + pct + '%;background:' + theme.color + ';"></div>' +
+              '</div>' +
+            '</div>' +
+            '<div class="turn-strip' + (isFinished ? ' boom' : '') + '">' +
+              (isFinished
+                ? ('<span>💥 BOOM! ' + (loser ? (loser.avatar + ' ' + escapeHtml(loser.name)) : '') + '</span>')
+                : ('<span>Turn 輪到: ' + turnPlayer.avatar + ' ' + escapeHtml(turnPlayer.name) + '</span><span>' + (group.phase === 'gofish' ? '🎣 Go Fish' : (group.phase === 'respond' ? '🗣️ Answering' : '👆 Choosing')) + '</span>')) +
+            '</div>' +
+            '<div class="players-list">' + chipsHtml + '</div>' +
+            '<div class="unstick-row">' +
+              '<button type="button" class="unstick-btn btn-press" data-skip-group="' + gIdx + '"' + (isFinished ? ' disabled' : '') + '>⏭️ Skip Turn 跳過</button>' +
+              '<button type="button" class="unstick-btn btn-press" data-reset-group="' + gIdx + '">🔄 Redeal 重發牌</button>' +
+            '</div>';
+
+          grid.appendChild(card);
+        });
+      }
+
+      function hideAllPlayerModals() {
+        document.getElementById('promptModal').classList.add('hidden');
+        document.getElementById('goFishModal').classList.add('hidden');
+        document.getElementById('pairModal').classList.add('hidden');
+        document.getElementById('gameOverModal').classList.add('hidden');
+        activePromptKey = '';
+        clearTimeout(promptCooldownTimer);
+      }
+
+      function renderPlayerView() {
+        const group = state.groups[activeGroupIdx] || state.groups[0];
+        const theme = GROUP_THEMES[activeGroupIdx] || GROUP_THEMES[0];
+        let meIdx = group.players.findIndex(function (p) { return p.seat === activeSeatId; });
+        if (meIdx < 0) {
+          meIdx = 0;
+          activeSeatId = group.players[0].seat;
+        }
+        const me = group.players[meIdx];
+
+        document.getElementById('freezeOverlay').classList.toggle('hidden', !state.frozen);
+
+        const badge = document.getElementById('playerGroupBadge');
+        badge.textContent = theme.id + ' ' + theme.zh;
+        badge.style.background = theme.color;
+        document.getElementById('playerMeName').textContent = me.avatar + ' ' + me.name;
+        document.getElementById('playerMeScore').textContent = '⭐ ' + me.pairs;
+        document.getElementById('playerGroupPairs').textContent = group.totalPairs + ' / 12 Pairs';
+        document.getElementById('playerTimerPill').classList.toggle('hidden', !state.timerVisible);
+
+        const isMyTurn = group.phase === 'choose' && group.turnIdx === meIdx;
+        const onlyHasBomb = me.hand.length === 1 && me.hand[0].type === 'bomb';
+        const autoTargetIdx = isMyTurn ? getAutoTargetIdx(group, meIdx) : null;
+        const turnPlayer = group.players[group.turnIdx] || group.players[0];
+
+        // Single clean banner on your turn; show live action banner while waiting
+        const liveBanner = document.getElementById('liveActionBanner');
+        if (group.lastBanner && !isMyTurn) {
+          liveBanner.textContent = group.lastBanner;
+          liveBanner.classList.remove('hidden');
+        } else {
+          liveBanner.classList.add('hidden');
+        }
+
+        // View Switcher Dropdown (only visible when teacher previews from Smartboard)
+        const switcher = document.getElementById('viewSwitcher');
+        switcher.classList.toggle('hidden', !isTeacherPreview);
+        if (isTeacherPreview) {
+          switcher.innerHTML = '<option value="host">🖥️ Smartboard Host / 老師畫面</option>';
+          group.players.forEach(function (p) {
+            const opt = document.createElement('option');
+            opt.value = 'seat:' + p.seat;
+            opt.textContent = p.avatar + ' ' + p.name + ' (' + p.seat + ')';
+            if (p.seat === activeSeatId) opt.selected = true;
+            switcher.appendChild(opt);
+          });
+        }
+
+        const banner = document.getElementById('playerInstruction');
+        banner.className = 'instruction-banner';
+        if (group.phase === 'finished') {
+          banner.classList.add('warn');
+          banner.innerHTML = '🎉 Game Over! All 12 pairs matched!<span class="instruction-zh">遊戲結束！12 組配對全部完成！</span>';
+        } else if (isMyTurn && autoTargetIdx !== null) {
+          const target = group.players[autoTargetIdx];
+          banner.classList.add('my-turn');
+          if (onlyHasBomb) {
+            banner.innerHTML = '💣 You only have the Bomb! Tap below to draw from ' + target.avatar + ' ' + escapeHtml(target.name) + '!<span class="instruction-zh">你只剩炸彈牌！點下方按鈕向 ' + escapeHtml(target.name) + ' 抽牌！</span>';
+          } else {
+            banner.innerHTML = '⭐ Your Turn! Tap 1 card to ask ' + target.avatar + ' ' + escapeHtml(target.name) + '!<span class="instruction-zh">輪到你了！點選 1 張牌來問 ' + escapeHtml(target.name) + '！</span>';
+          }
+        } else if (group.phase === 'respond' && group.pendingAction) {
+          const target = group.players[group.pendingAction.targetIdx];
+          banner.innerHTML = '🗣️ ' + escapeHtml(target.name) + ' is answering...<span class="instruction-zh">' + escapeHtml(target.name) + ' 正在回答...</span>';
+        } else if (group.phase === 'gofish' && group.pendingAction) {
+          const asker = group.players[group.pendingAction.askerIdx];
+          banner.innerHTML = '🎣 ' + escapeHtml(asker.name) + ' is drawing a hidden card...<span class="instruction-zh">' + escapeHtml(asker.name) + ' 正在抽牌...</span>';
+        } else {
+          banner.innerHTML = '⏳ Waiting for ' + turnPlayer.avatar + ' ' + escapeHtml(turnPlayer.name) + '\'s turn...<span class="instruction-zh">等待 ' + escapeHtml(turnPlayer.name) + ' 的回合...</span>';
+        }
+
+        // Teammates Row (auto-highlights the next teammate you will ask)
+        const tmRow = document.getElementById('teammatesRow');
+        tmRow.innerHTML = '';
+        group.players.forEach(function (p, idx) {
+          if (idx === meIdx) return;
+          const isAutoTarget = isMyTurn && idx === autoTargetIdx;
+          const isTurn = group.phase !== 'finished' && group.turnIdx === idx;
+          const isSafe = p.hand.length === 0;
+
+          const fanCount = Math.min(p.hand.length, 5);
+          let fanHtml = '';
+          for (let f = 0; f < fanCount; f++) fanHtml += '<span class="mini-card-back">?</span>';
+
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'teammate-card' +
+            (isAutoTarget ? ' selected' : '') +
+            (isTurn ? ' is-turn' : '');
+          btn.disabled = true;
+          btn.dataset.targetIdx = String(idx);
+          btn.innerHTML =
+            '<div class="tm-top"><span>' + p.avatar + '</span><span>' + escapeHtml(p.name) + '</span></div>' +
+            '<div class="tm-meta">' +
+              '<span class="mini-fan">' + (fanHtml || '0') + '</span>' +
+              '<span>' + p.hand.length + ' cards</span>' +
+              '<span>⭐ ' + p.pairs + '</span>' +
+            '</div>' +
+            (isSafe
+              ? '<span class="tm-badge safe">🎉 Safe! 安全</span>'
+              : (isAutoTarget
+                ? '<span class="tm-badge target">🎯 Ask / 問他</span>'
+                : (isTurn ? '<span class="tm-badge">⭐ Turn 輪到</span>' : '')));
+          tmRow.appendChild(btn);
+        });
+
+        // Player's Hand
+        document.getElementById('handCountLabel').textContent = me.hand.length + ' cards / 張';
+        const handGrid = document.getElementById('playerHandGrid');
+        handGrid.innerHTML = '';
+
+        if (me.hand.length === 0) {
+          handGrid.innerHTML =
+            '<div class="empty-hand-box">' +
+              '🎉 No cards left! You are safe!<br/>' +
+              '<span style="font-size:0.9rem;font-weight:700;">手牌清空了！你安全過關！</span>' +
+              '<div style="margin-top:12px;">' +
+                '<button type="button" class="big-cta cta-amber btn-press" data-open-bonus="1" style="max-width:320px;margin:0 auto;">🎮 Play Bonus Games / 玩練習小遊戲</button>' +
+              '</div>' +
+            '</div>';
+        } else {
+          const sorted = me.hand.slice().sort(function (a, b) {
+            if (a.type === 'bomb') return 1;
+            if (b.type === 'bomb') return -1;
+            return a.type.localeCompare(b.type);
+          });
+
+          const shakeBomb = recentBombHolderKey === (activeGroupIdx + '_' + me.seat);
+          if (shakeBomb) recentBombHolderKey = null;
+
+          sorted.forEach(function (card) {
+            const isBomb = card.type === 'bomb';
+            const canSelectCard = isMyTurn && !isBomb && !state.frozen;
+            const isSelected = selectedCardType === card.type;
+
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            if (isBomb) {
+              btn.className = 'play-card bomb-card' + (shakeBomb ? ' bomb-shake' : '');
+              btn.disabled = true;
+              btn.innerHTML = buildCardInnerHTML('bomb');
+            } else {
+              const item = getDeckItemById(card.type);
+              const s = item.suit;
+              btn.className = 'play-card btn-press' + (canSelectCard ? ' selectable' : '') + (isSelected ? ' selected' : '');
+              btn.style.setProperty('--card-bg', s.bg);
+              btn.style.setProperty('--card-border', s.border);
+              btn.style.setProperty('--card-banner', s.banner);
+              btn.style.setProperty('--card-dot', s.dot);
+              btn.disabled = !canSelectCard;
+              btn.dataset.cardType = card.type;
+              btn.innerHTML = buildCardInnerHTML(card.type);
+            }
+            handGrid.appendChild(btn);
+          });
+
+          if (isMyTurn && onlyHasBomb && autoTargetIdx !== null && !state.frozen) {
+            const target = group.players[autoTargetIdx];
+            const drawWrap = document.createElement('div');
+            drawWrap.style.cssText = 'width:100%;display:flex;justify-content:center;margin-top:6px;';
+            drawWrap.innerHTML =
+              '<button type="button" class="big-cta cta-green btn-press" data-bomb-draw="1" style="max-width:340px;">' +
+                '🎣 Draw 1 Card from ' + escapeHtml(target.name) + ' / 抽一張牌' +
+              '</button>';
+            handGrid.appendChild(drawWrap);
+          }
+        }
+
+        renderPlayerModals(group, meIdx, isMyTurn, onlyHasBomb);
+      }
+
+      function renderPlayerModals(group, meIdx, isMyTurn, onlyHasBomb) {
+        if (state.frozen) {
+          hideAllPlayerModals();
+          return;
+        }
+
+        // 1. Pair Celebration (auto-closes after 2 seconds so kids don't need an extra tap)
+        if (pairCelebrationQueue.length > 0) {
+          hideAllPlayerModals();
+          const item = pairCelebrationQueue[0];
+          const showcase = document.getElementById('pairShowcase');
+          showcase.innerHTML = buildCardHTML(item.cardType, 'compact') + buildCardHTML(item.cardType, 'compact');
+          document.getElementById('pairTitle').textContent = item.playerName + ' got +1 Point! / 得 1 分！';
+          document.getElementById('pairModal').classList.remove('hidden');
+          if (!pairAutoCloseTimer) {
+            pairAutoCloseTimer = setTimeout(function () {
+              pairAutoCloseTimer = null;
+              if (pairCelebrationQueue.length > 0) {
+                pairCelebrationQueue.shift();
+                renderPlayerView();
+              }
+            }, 2000);
+          }
+          return;
+        }
+
+        // 2. Game Over
+        if (group.phase === 'finished') {
+          hideAllPlayerModals();
+          const isLoser = group.loserIdx === meIdx;
+          const loser = group.players[group.loserIdx] || group.players[0];
+          const showcase = document.getElementById('gameOverCardShowcase');
+          if (isLoser) {
+            showcase.innerHTML = buildCardHTML('bomb', 'compact bomb-shake');
+            showcase.classList.remove('hidden');
+            document.getElementById('gameOverTitle').textContent = '💥 BOOM! You have the Bomb!';
+            document.getElementById('gameOverSub').textContent = '炸彈在你手上！下次加油！';
+          } else {
+            showcase.innerHTML = '<div style="font-size:3rem;">🎉🏆</div>';
+            showcase.classList.remove('hidden');
+            document.getElementById('gameOverTitle').textContent = '🎉 Safe! You survived!';
+            document.getElementById('gameOverSub').textContent = loser.avatar + ' ' + loser.name + ' held the Bomb!';
+          }
+
+          const lb = document.getElementById('gameOverLeaderboard');
+          const sorted = group.players.slice().sort(function (a, b) { return b.pairs - a.pairs; });
+          lb.innerHTML = sorted.map(function (p) {
+            const pIsLoser = p.seat === loser.seat;
+            return (
+              '<div class="lb-row' + (pIsLoser ? ' loser' : '') + '">' +
+                '<span>' + p.avatar + ' ' + escapeHtml(p.name) + (pIsLoser ? ' 💥' : '') + '</span>' +
+                '<span>⭐ ' + p.pairs + ' Pairs</span>' +
+              '</div>'
+            );
+          }).join('');
+
+          document.getElementById('btnGameOverRestart').classList.toggle('hidden', !state.allowPlayAgain);
+          document.getElementById('gameOverWaitMsg').classList.toggle('hidden', state.allowPlayAgain);
+          document.getElementById('gameOverModal').classList.remove('hidden');
+          return;
+        }
+
+        // 3. Go Fish Hidden Draw (manual face-down card picker)
+        if (group.phase === 'gofish' && group.pendingAction && group.pendingAction.askerIdx === meIdx) {
+          hideAllPlayerModals();
+          const target = group.players[group.pendingAction.targetIdx];
+          document.getElementById('goFishTitle').textContent =
+            'Pick 1 hidden card from ' + target.avatar + ' ' + target.name + ' / 從 ' + target.name + ' 抽一張牌';
+          const grid = document.getElementById('goFishCardsGrid');
+          grid.innerHTML = '';
+          target.hand.forEach(function (_, idx) {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'card-back-btn btn-press';
+            btn.dataset.drawIdx = String(idx);
+            btn.innerHTML =
+              '<span class="card-back-emblem">' +
+                '<span class="card-back-q">?</span>' +
+                '<span class="card-back-stars">★ ★</span>' +
+              '</span>' +
+              '<span class="card-back-num">#' + (idx + 1) + '</span>';
+            grid.appendChild(btn);
+          });
+          document.getElementById('goFishModal').classList.remove('hidden');
+          return;
+        }
+
+        // 4. ESL Prompt: Ask (supports Round 2+ Pro Mode hidden word)
+        if (localAskModalOpen && isMyTurn && selectedTargetIdx !== null && selectedCardType) {
+          const target = group.players[selectedTargetIdx];
+          const word = getDeckItemById(selectedCardType).word;
+          const proActive = isProModeActive(group);
+          const fullSentence = '"Do you have ' + articleFor(word) + ' ' + word + '?"';
+          openPromptModal({
+            key: 'ask_' + selectedTargetIdx + '_' + selectedCardType,
+            context: 'Ask ' + target.avatar + ' ' + target.name + ':',
+            cardType: selectedCardType,
+            sentence: proActive ? '"Do you have a ______?"' : fullSentence,
+            speech: fullSentence,
+            isPro: proActive,
+            confirmText: 'I said it! Ask! / 我唸完了！發問！',
+            allowCancel: true,
+            mode: 'ask'
+          });
+          return;
+        }
+
+        // 5. ESL Prompt: Bomb-only anti-deadlock draw
+        if (localDrawOnlyModalOpen && isMyTurn && selectedTargetIdx !== null && onlyHasBomb) {
+          const target = group.players[selectedTargetIdx];
+          openPromptModal({
+            key: 'drawOnly_' + selectedTargetIdx,
+            context: 'Ask ' + target.avatar + ' ' + target.name + ':',
+            cardType: null,
+            sentence: '"Can I take a card?"',
+            confirmText: 'I said it! Draw! / 我唸完了！抽牌！',
+            allowCancel: true,
+            mode: 'drawOnly'
+          });
+          return;
+        }
+
+        // 6. ESL Prompt: Respond
+        if (group.phase === 'respond' && group.pendingAction) {
+          const asker = group.players[group.pendingAction.askerIdx];
+          const target = group.players[group.pendingAction.targetIdx];
+          const cardType = group.pendingAction.cardType;
+          const isResponder = group.pendingAction.targetIdx === meIdx;
+          const isAskerInPreview = isTeacherPreview && group.pendingAction.askerIdx === meIdx;
+
+          if (isResponder || isAskerInPreview) {
+            const hasCard = target.hand.some(function (c) { return c.type === cardType; });
+            openPromptModal({
+              key: 'resp_' + group.pendingAction.askerIdx + '_' + group.pendingAction.targetIdx + '_' + cardType,
+              context: '🗣️ ' + target.avatar + ' ' + target.name + ' answers ' + asker.name + ':',
+              cardType: cardType,
+              sentence: hasCard ? '"Yes, I do!"' : '"No, I don\'t. Go fish!"',
+              confirmText: hasCard
+                ? 'I said it! Give Card / 我唸完了！給牌'
+                : 'I said it! Go Fish / 我唸完了！抽牌',
+              allowCancel: false,
+              mode: 'respond'
+            });
+            return;
+          }
+        }
+
+        hideAllPlayerModals();
+      }
+
+      function isProModeActive(group) {
+        const pm = state.proMode || 'auto';
+        if (pm === 'on') return true;
+        if (pm === 'off') return false;
+        return !!(group && (group.round || 1) >= 2);
+      }
+
+      function openPromptModal(opts) {
+        document.getElementById('goFishModal').classList.add('hidden');
+        document.getElementById('pairModal').classList.add('hidden');
+        document.getElementById('gameOverModal').classList.add('hidden');
+
+        currentPromptMode = opts.mode;
+        currentPromptSpeech = opts.speech || opts.sentence;
+        document.getElementById('promptContext').textContent = opts.context;
+        document.getElementById('promptSentence').textContent = opts.sentence;
+        document.getElementById('promptConfirmText').textContent = opts.confirmText;
+        document.getElementById('btnPromptCancel').classList.toggle('hidden', !opts.allowCancel);
+        document.getElementById('promptProBadge').classList.toggle('hidden', !opts.isPro);
+
+        const preview = document.getElementById('promptCardPreview');
+        if (opts.cardType) {
+          preview.innerHTML = buildCardHTML(opts.cardType, 'compact');
+          if (opts.isPro) {
+            const bannerEl = preview.querySelector('.card-banner');
+            if (bannerEl) bannerEl.textContent = '???';
+          }
+          preview.classList.remove('hidden');
+        } else {
+          preview.innerHTML = '';
+          preview.classList.add('hidden');
+        }
+
+        const modal = document.getElementById('promptModal');
+        modal.classList.remove('hidden');
+
+        // Super-simple mode: confirm button is immediately tappable (no lock delay)
+        activePromptKey = opts.key;
+        const btn = document.getElementById('btnPromptConfirm');
+        const fill = document.getElementById('promptCooldownFill');
+        btn.disabled = false;
+        fill.classList.remove('running');
+        clearTimeout(promptCooldownTimer);
+      }
+
+      /* -----------------------------------------------------------------------
+         8b. FAST-FINISHER BONUS ARCADE (All 4 Embedded Games)
+         ----------------------------------------------------------------------- */
+      const BonusArcade = (function () {
+        const SUSPECTS = [
+          { name: 'Bear', avatar: '🐻' },
+          { name: 'Fox', avatar: '🦊' },
+          { name: 'Panda', avatar: '🐼' }
+        ];
+        let activeTab = 'detective';
+        let streak = 0;
+
+        let detState = null;
+        let bldState = null;
+        let monState = null;
+        let proPreviewIdx = 0;
+        let proRevealed = false;
+
+        function shuffleArr(arr) {
+          const copy = arr.slice();
+          for (let i = copy.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            const tmp = copy[i];
+            copy[i] = copy[j];
+            copy[j] = tmp;
+          }
+          return copy;
+        }
+
+        function updateStreakUI() {
+          document.getElementById('bonusStreakPill').textContent = '🔥 ' + streak;
+        }
+
+        function initDetective() {
+          const picked = shuffleArr(activeDeck).slice(0, 3);
+          const targetIdx = Math.floor(Math.random() * 3);
+          detState = {
+            target: picked[targetIdx],
+            suspects: SUSPECTS.map(function (s, i) {
+              return { name: s.name, avatar: s.avatar, card: picked[i], revealed: false };
+            }),
+            solved: false,
+            bubble: 'Tap a character to ask: "Do you have ' + articleFor(picked[targetIdx].word) + ' ' + picked[targetIdx].word + '?"',
+            speech: 'Do you have ' + articleFor(picked[targetIdx].word) + ' ' + picked[targetIdx].word + '?',
+            status: ''
+          };
+        }
+
+        function initBuilder() {
+          const shuffled = shuffleArr(activeDeck);
+          const myCard = shuffled[0];
+          const isYes = Math.random() < 0.4;
+          const askedCard = isYes ? myCard : shuffled[1];
+          const targetTokens = isYes
+            ? ['Yes,', 'I', 'do.']
+            : ['No,', 'I', "don't.", 'I', 'have', articleFor(myCard.word), myCard.word + '.'];
+          const bank = shuffleArr(targetTokens.map(function (word, idx) {
+            return { id: 't' + idx, word: word };
+          }));
+          bldState = {
+            myCard: myCard,
+            askedCard: askedCard,
+            question: 'Do you have ' + articleFor(askedCard.word) + ' ' + askedCard.word + '?',
+            targetTokens: targetTokens,
+            bank: bank,
+            placed: [],
+            status: '' // '' | 'ok' | 'err'
+          };
+        }
+
+        function initMonster() {
+          const shuffled = shuffleArr(activeDeck);
+          const myCard = shuffled[0];
+          const otherCard = shuffled[1];
+          const isMatch = Math.random() < 0.4;
+          const askedCard = isMatch ? myCard : otherCard;
+          const isCorrect = Math.random() < 0.5;
+          let reply = '';
+          let explanation = '';
+
+          if (isCorrect) {
+            reply = isMatch
+              ? 'Yes, I do!'
+              : ("No, I don't. I have " + articleFor(myCard.word) + ' ' + myCard.word + '.');
+            explanation = '✅ Correct! The monster answered accurately.';
+          } else {
+            const mistakeType = Math.floor(Math.random() * 3);
+            if (isMatch) {
+              reply = "No, I don't. I have " + articleFor(otherCard.word) + ' ' + otherCard.word + '.';
+              explanation = '🤪 Silly! It DOES have ' + articleFor(myCard.word) + ' ' + myCard.word + ' → "Yes, I do!"';
+            } else if (mistakeType === 0) {
+              reply = 'Yes, I do!';
+              explanation = '🤪 Silly! It holds ' + articleFor(myCard.word) + ' ' + myCard.word + ', not ' + articleFor(askedCard.word) + ' ' + askedCard.word + '!';
+            } else if (mistakeType === 1) {
+              const wrongArt = articleFor(myCard.word) === 'a' ? 'an' : 'a';
+              reply = "No, I don't. I have " + wrongArt + ' ' + myCard.word + '.';
+              explanation = '🤪 Silly grammar! Use "' + articleFor(myCard.word) + ' ' + myCard.word + '".';
+            } else {
+              const thirdCard = shuffled[2] || otherCard;
+              reply = "No, I don't. I have " + articleFor(thirdCard.word) + ' ' + thirdCard.word + '.';
+              explanation = '🤪 Silly! Look at the card — it has ' + articleFor(myCard.word) + ' ' + myCard.word + '!';
+            }
+          }
+
+          monState = {
+            myCard: myCard,
+            question: 'Do you have ' + articleFor(askedCard.word) + ' ' + askedCard.word + '?',
+            reply: reply,
+            isCorrect: isCorrect,
+            explanation: explanation,
+            answered: false,
+            wasRight: false
+          };
+        }
+
+        function render() {
+          updateStreakUI();
+          document.querySelectorAll('#bonusTabs .bonus-tab').forEach(function (btn) {
+            btn.classList.toggle('active', btn.dataset.bonusTab === activeTab);
+          });
+
+          const stage = document.getElementById('bonusStage');
+          if (activeTab === 'detective') {
+            if (!detState) initDetective();
+            const cardsHtml = detState.suspects.map(function (s, idx) {
+              const isHit = s.revealed && s.card.id === detState.target.id;
+              const isMiss = s.revealed && !isHit;
+              const art = s.card.svg ? s.card.svg : escapeHtml(s.card.emoji || '⭐');
+              return (
+                '<button type="button" class="suspect-card btn-press' +
+                (isHit ? ' revealed-hit' : (isMiss ? ' revealed-miss' : '')) +
+                '" data-det-idx="' + idx + '"' + (s.revealed || detState.solved ? ' disabled' : '') + '>' +
+                  '<div class="suspect-avatar">' + s.avatar + '</div>' +
+                  '<div class="suspect-name">' + s.name + '</div>' +
+                  (s.revealed
+                    ? ('<div class="suspect-mini-art">' + art + '</div><div style="font-size:0.78rem;font-weight:900;">' + escapeHtml(s.card.word) + '</div>')
+                    : '<div style="font-size:0.78rem;font-weight:800;color:#4F46E5;">Ask? / 問他</div>') +
+                '</button>'
+              );
+            }).join('');
+
+            stage.innerHTML =
+              '<div class="prompt-helper">🕵️ Mission: Find the <strong>' + escapeHtml(detState.target.word) + '</strong>! / 找到 ' + escapeHtml(detState.target.word) + '！</div>' +
+              '<div class="detective-row">' + cardsHtml + '</div>' +
+              '<div class="speech-bubble' + (detState.status ? (' ' + detState.status) : '') + '">' +
+                '<span>' + escapeHtml(detState.bubble) + '</span>' +
+                '<button type="button" class="tts-btn btn-press" data-bonus-speak="' + escapeHtml(detState.speech) + '">🔊</button>' +
+              '</div>' +
+              (detState.solved
+                ? '<button type="button" class="big-cta cta-green btn-press" data-det-next="1">Next Mystery / 下一題 →</button>'
+                : '');
+          } else if (activeTab === 'builder') {
+            if (!bldState) initBuilder();
+            const placedHtml = bldState.placed.length === 0
+              ? '<span style="color:#94A3B8;font-weight:800;font-size:0.9rem;">Tap words below in order / 依序點選下方單字</span>'
+              : bldState.placed.map(function (tok, idx) {
+                  return '<button type="button" class="word-tile placed btn-press" data-bld-remove="' + idx + '">' + escapeHtml(tok.word) + '</button>';
+                }).join('');
+
+            const usedIds = bldState.placed.map(function (t) { return t.id; });
+            const bankHtml = bldState.bank
+              .filter(function (tok) { return usedIds.indexOf(tok.id) < 0; })
+              .map(function (tok) {
+                return '<button type="button" class="word-tile btn-press" data-bld-add="' + tok.id + '">' + escapeHtml(tok.word) + '</button>';
+              }).join('');
+
+            stage.innerHTML =
+              '<div class="speech-bubble">' +
+                '<span>🗣️ "' + escapeHtml(bldState.question) + '"</span>' +
+                '<button type="button" class="tts-btn btn-press" data-bonus-speak="' + escapeHtml(bldState.question) + '">🔊</button>' +
+              '</div>' +
+              '<div style="display:flex;align-items:center;gap:12px;">' +
+                '<div style="font-size:0.84rem;font-weight:900;color:#64748B;">Your Card / 你的牌:</div>' +
+                buildCardHTML(bldState.myCard.id, 'compact') +
+              '</div>' +
+              '<div class="builder-answer-box ' + bldState.status + '">' + placedHtml + '</div>' +
+              '<div class="builder-bank">' + bankHtml + '</div>' +
+              (bldState.status === 'ok'
+                ? '<button type="button" class="big-cta cta-green btn-press" data-bld-next="1">✅ Great! Next Sentence / 下一句 →</button>'
+                : '<div style="display:flex;gap:8px;width:100%;">' +
+                    '<button type="button" class="big-cta cta-slate btn-press" data-bld-clear="1" style="flex:1;">Clear 清除</button>' +
+                    '<button type="button" class="big-cta cta-indigo btn-press" data-bld-check="1" style="flex:2;">Check Answer / 檢查</button>' +
+                  '</div>');
+          } else if (activeTab === 'monster') {
+            if (!monState) initMonster();
+            stage.innerHTML =
+              '<div class="speech-bubble">' +
+                '<span>🗣️ "' + escapeHtml(monState.question) + '"</span>' +
+                '<button type="button" class="tts-btn btn-press" data-bonus-speak="' + escapeHtml(monState.question) + '">🔊</button>' +
+              '</div>' +
+              '<div class="monster-row">' +
+                '<div class="monster-emoji">👾</div>' +
+                buildCardHTML(monState.myCard.id, 'compact') +
+              '</div>' +
+              '<div class="speech-bubble' + (monState.answered ? (monState.wasRight ? ' correct' : ' wrong') : '') + '">' +
+                '<span>👾 "' + escapeHtml(monState.reply) + '"</span>' +
+                '<button type="button" class="tts-btn btn-press" data-bonus-speak="' + escapeHtml(monState.reply) + '">🔊</button>' +
+              '</div>' +
+              (monState.answered
+                ? ('<div style="font-weight:900;font-size:0.94rem;color:#334155;">' + escapeHtml(monState.explanation) + '</div>' +
+                   '<button type="button" class="big-cta cta-indigo btn-press" data-mon-next="1">Next Monster / 下一隻 →</button>')
+                : '<div class="monster-actions">' +
+                    '<button type="button" class="big-cta cta-green btn-press" data-mon-guess="true">✅ Correct! 正確</button>' +
+                    '<button type="button" class="big-cta cta-rose btn-press" data-mon-guess="false">🤪 Silly! 講錯了</button>' +
+                  '</div>');
+          } else if (activeTab === 'pro') {
+            const sample = activeDeck[proPreviewIdx % activeDeck.length];
+            const pm = state.proMode || 'auto';
+            const modeLabel = pm === 'on' ? 'Always ON (永遠開啟)' : (pm === 'off' ? 'OFF (關閉)' : 'Auto Round 2+ (第2局自動開啟)');
+            stage.innerHTML =
+              '<div class="pro-badge">⭐ Round 2+ Memory Challenge / 記憶挑戰</div>' +
+              '<div style="font-size:0.9rem;font-weight:800;color:#475569;">In Pro Mode, the word is hidden so fast learners say the sentence from memory!</div>' +
+              buildCardHTML(sample.id, 'compact') +
+              '<div class="speech-bubble">' +
+                '<span>' + (proRevealed ? ('"Do you have ' + articleFor(sample.word) + ' ' + escapeHtml(sample.word) + '?"') : '"Do you have a ______?"') + '</span>' +
+                '<button type="button" class="tts-btn btn-press" data-bonus-speak="' + escapeHtml('Do you have ' + articleFor(sample.word) + ' ' + sample.word + '?') + '">🔊</button>' +
+              '</div>' +
+              '<div style="display:flex;gap:8px;width:100%;">' +
+                '<button type="button" class="big-cta cta-slate btn-press" data-pro-reveal="1" style="flex:1;">' + (proRevealed ? '🙈 Hide Word' : '👀 Reveal Word') + '</button>' +
+                '<button type="button" class="big-cta cta-indigo btn-press" data-pro-next="1" style="flex:1;">Next Card →</button>' +
+              '</div>' +
+              (isTeacherPreview
+                ? '<button type="button" class="big-cta cta-amber btn-press" data-pro-cycle="1">⚙️ Class Setting: ' + modeLabel + '</button>'
+                : '');
+            if (!proRevealed) {
+              const bannerEl = stage.querySelector('.card-banner');
+              if (bannerEl) bannerEl.textContent = '???';
+            }
+          }
+        }
+
+        function open(tab) {
+          activeTab = tab || 'detective';
+          if (activeTab === 'detective' && !detState) initDetective();
+          if (activeTab === 'builder' && !bldState) initBuilder();
+          if (activeTab === 'monster' && !monState) initMonster();
+          document.getElementById('bonusModal').classList.remove('hidden');
+          render();
+        }
+
+        function close() {
+          document.getElementById('bonusModal').classList.add('hidden');
+        }
+
+        document.getElementById('btnCloseBonus').addEventListener('click', close);
+
+        document.getElementById('bonusTabs').addEventListener('click', function (e) {
+          const btn = e.target.closest('[data-bonus-tab]');
+          if (!btn) return;
+          activeTab = btn.dataset.bonusTab;
+          render();
+        });
+
+        document.getElementById('bonusStage').addEventListener('click', function (e) {
+          const speakBtn = e.target.closest('[data-bonus-speak]');
+          if (speakBtn) {
+            speakEnglish(speakBtn.dataset.bonusSpeak);
+            return;
+          }
+
+          // Detective interactions
+          const detBtn = e.target.closest('[data-det-idx]');
+          if (detBtn && detState && !detState.solved) {
+            const idx = parseInt(detBtn.dataset.detIdx, 10);
+            const s = detState.suspects[idx];
+            if (!s || s.revealed) return;
+            s.revealed = true;
+            if (s.card.id === detState.target.id) {
+              detState.solved = true;
+              detState.status = 'correct';
+              detState.bubble = s.avatar + ' ' + s.name + ': "Yes, I do!" 🎉 You found it!';
+              detState.speech = 'Yes, I do!';
+              streak++;
+              playChime();
+            } else {
+              detState.status = '';
+              detState.bubble = s.avatar + ' ' + s.name + ': "No, I don\'t. I have ' + articleFor(s.card.word) + ' ' + s.card.word + '."';
+              detState.speech = "No, I don't. I have " + articleFor(s.card.word) + ' ' + s.card.word + '.';
+            }
+            speakEnglish(detState.speech);
+            render();
+            return;
+          }
+          if (e.target.closest('[data-det-next]')) {
+            initDetective();
+            render();
+            return;
+          }
+
+          // Sentence Builder interactions
+          const addBtn = e.target.closest('[data-bld-add]');
+          if (addBtn && bldState && bldState.status !== 'ok') {
+            const tok = bldState.bank.find(function (t) { return t.id === addBtn.dataset.bldAdd; });
+            if (tok) {
+              bldState.placed.push(tok);
+              bldState.status = '';
+              render();
+            }
+            return;
+          }
+          const remBtn = e.target.closest('[data-bld-remove]');
+          if (remBtn && bldState && bldState.status !== 'ok') {
+            bldState.placed.splice(parseInt(remBtn.dataset.bldRemove, 10), 1);
+            bldState.status = '';
+            render();
+            return;
+          }
+          if (e.target.closest('[data-bld-clear]') && bldState) {
+            bldState.placed = [];
+            bldState.status = '';
+            render();
+            return;
+          }
+          if (e.target.closest('[data-bld-check]') && bldState) {
+            const attempt = bldState.placed.map(function (t) { return t.word; }).join(' ');
+            const target = bldState.targetTokens.join(' ');
+            if (attempt === target) {
+              bldState.status = 'ok';
+              streak++;
+              playChime();
+              speakEnglish(target);
+            } else {
+              bldState.status = 'err';
+              streak = 0;
+              showToast('Try again! / 再試一次！');
+            }
+            render();
+            return;
+          }
+          if (e.target.closest('[data-bld-next]')) {
+            initBuilder();
+            render();
+            return;
+          }
+
+          // Silly Monster interactions
+          const monBtn = e.target.closest('[data-mon-guess]');
+          if (monBtn && monState && !monState.answered) {
+            const guessCorrect = monBtn.dataset.monGuess === 'true';
+            monState.answered = true;
+            monState.wasRight = (guessCorrect === monState.isCorrect);
+            if (monState.wasRight) {
+              streak++;
+              playChime();
+            } else {
+              streak = 0;
+            }
+            render();
+            return;
+          }
+          if (e.target.closest('[data-mon-next]')) {
+            initMonster();
+            render();
+            return;
+          }
+
+          // Pro Mode preview interactions
+          if (e.target.closest('[data-pro-reveal]')) {
+            proRevealed = !proRevealed;
+            render();
+            return;
+          }
+          if (e.target.closest('[data-pro-next]')) {
+            proPreviewIdx = (proPreviewIdx + 1) % activeDeck.length;
+            proRevealed = false;
+            render();
+            return;
+          }
+          if (e.target.closest('[data-pro-cycle]')) {
+            const order = ['auto', 'on', 'off'];
+            const nextIdx = (order.indexOf(state.proMode || 'auto') + 1) % order.length;
+            state.proMode = order[nextIdx];
+            commitState();
+            render();
+          }
+        });
+
+        return { open: open, close: close };
+      })();
+
+      /* -----------------------------------------------------------------------
+         9. DELEGATED EVENT LISTENERS
+         ----------------------------------------------------------------------- */
+      document.getElementById('hostBrandIcon').innerHTML = CARD_SVGS.bomb;
+
+      document.getElementById('btnToggleTimer').addEventListener('click', function () {
+        state.timerVisible = !state.timerVisible;
+        commitState();
+      });
+
+      document.getElementById('btnFreezeAll').addEventListener('click', function () {
+        state.frozen = !state.frozen;
+        commitState();
+        showToast(state.frozen ? '❄️ All iPads Frozen / 全部學生畫面已暫停' : '☀️ Game Resumed / 已解除暫停');
+      });
+
+      // Tools Dropdown
+      const toolsMenu = document.getElementById('toolsMenu');
+      document.getElementById('btnTools').addEventListener('click', function (e) {
+        e.stopPropagation();
+        toolsMenu.classList.toggle('hidden');
+      });
+      document.addEventListener('click', function (e) {
+        if (!toolsMenu.contains(e.target) && !document.getElementById('btnTools').contains(e.target)) {
+          toolsMenu.classList.add('hidden');
+        }
+      });
+
+      document.getElementById('toolPreviewStudent').addEventListener('click', function () {
+        toolsMenu.classList.add('hidden');
+        currentRole = 'player';
+        activeGroupIdx = 0;
+        activeSeatId = state.groups[0].players[0].seat;
+        renderAll();
+      });
+
+      document.getElementById('toolPreviewBonus').addEventListener('click', function () {
+        toolsMenu.classList.add('hidden');
+        BonusArcade.open('detective');
+      });
+
+      document.getElementById('toolToggleProMode').addEventListener('click', function () {
+        const order = ['auto', 'on', 'off'];
+        const nextIdx = (order.indexOf(state.proMode || 'auto') + 1) % order.length;
+        state.proMode = order[nextIdx];
+        commitState();
+        showToast('⭐ Pro Mode: ' + (state.proMode === 'on' ? 'Always ON' : (state.proMode === 'off' ? 'OFF' : 'Auto (Round 2+)')));
+      });
+
+      document.getElementById('toolTogglePlayAgain').addEventListener('click', function () {
+        state.allowPlayAgain = !state.allowPlayAgain;
+        commitState();
+        showToast(state.allowPlayAgain ? '✅ Students can Play Again / 允許自行再玩' : '🚫 Play Again disabled / 已關閉自行再玩');
+      });
+
+      document.getElementById('toolResetAll').addEventListener('click', function () {
+        toolsMenu.classList.add('hidden');
+        activeDeck = getActiveDeckItems();
+        state.groups = GROUP_THEMES.map(function (_, idx) { return createGroupState(idx, 1); });
+        pairCelebrationQueue = [];
+        commitState();
+        showToast('🔄 All groups reset / 已重設所有組別');
+      });
+
+      document.getElementById('toolBackLobby').addEventListener('click', function () {
+        toolsMenu.classList.add('hidden');
+        state.returnToLobby = true;
+        commitState();
+        try {
+          const lobby = loadLobbyConfig();
+          if (lobby) {
+            lobby.status = 'lobby';
+            lobby.updatedAt = Date.now();
+            window.localStorage.setItem(LOBBY_STORAGE_KEY, JSON.stringify(lobby));
+          }
+          const fbUrl = getFirebaseUrl();
+          if (fbUrl) {
+            fetch(fbUrl + '/sessions/' + encodeURIComponent(sessionCode) + '.json', {
+              method: 'PATCH',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ status: 'lobby', updatedAt: Date.now() })
+            }).catch(function () {});
+          }
+        } catch (e) {}
+        safeNavigate('index.html?session=' + encodeURIComponent(sessionCode) + getCompactFirebaseParam());
+      });
+
+      // Timer Bar Controls
+      document.getElementById('hostTimerBar').addEventListener('click', function (e) {
+        const presetBtn = e.target.closest('[data-preset]');
+        if (presetBtn) {
+          const sec = parseInt(presetBtn.dataset.preset, 10);
+          state.timerDuration = sec;
+          state.timerRemaining = sec;
+          state.timerRunning = false;
+          state.timerEndAt = null;
+          commitState();
+          return;
+        }
+        const deltaBtn = e.target.closest('[data-delta]');
+        if (deltaBtn) {
+          const delta = parseInt(deltaBtn.dataset.delta, 10);
+          const next = Math.max(0, getRemainingSeconds() + delta);
+          state.timerRemaining = next;
+          if (next > state.timerDuration) state.timerDuration = next;
+          if (state.timerRunning) state.timerEndAt = Date.now() + next * 1000;
+          commitState();
+        }
+      });
+
+      document.getElementById('btnTimerStartPause').addEventListener('click', function () {
+        if (state.timerRunning) {
+          state.timerRemaining = getRemainingSeconds();
+          state.timerRunning = false;
+          state.timerEndAt = null;
+        } else {
+          if (state.timerRemaining <= 0) state.timerRemaining = state.timerDuration;
+          state.timerRunning = true;
+          state.timerEndAt = Date.now() + state.timerRemaining * 1000;
+        }
+        commitState();
+      });
+
+      document.getElementById('btnTimerReset').addEventListener('click', function () {
+        state.timerRunning = false;
+        state.timerEndAt = null;
+        state.timerRemaining = state.timerDuration;
+        commitState();
+      });
+
+      // Smartboard Group Grid Delegation (Student Chip, Skip Turn, Redeal)
+      document.getElementById('hostGroupsGrid').addEventListener('click', function (e) {
+        const skipBtn = e.target.closest('[data-skip-group]');
+        if (skipBtn) {
+          const gIdx = parseInt(skipBtn.dataset.skipGroup, 10);
+          const group = state.groups[gIdx];
+          if (group && group.phase !== 'finished') {
+            group.phase = 'choose';
+            group.pendingAction = null;
+            group.turnIdx = findNextPlayerWithCards(group, group.turnIdx);
+            group.lastBanner = '⏭️ Teacher skipped turn / 老師跳過此回合';
+            commitState();
+            showToast('⏭️ Skipped turn in ' + group.id);
+          }
+          return;
+        }
+
+        const resetBtn = e.target.closest('[data-reset-group]');
+        if (resetBtn) {
+          const gIdx = parseInt(resetBtn.dataset.resetGroup, 10);
+          state.groups[gIdx] = createGroupState(gIdx, 1);
+          commitState();
+          showToast('🔄 Redealt ' + GROUP_THEMES[gIdx].id);
+          return;
+        }
+
+        const chip = e.target.closest('[data-open-group]');
+        if (chip) {
+          activeGroupIdx = parseInt(chip.dataset.openGroup, 10);
+          activeSeatId = chip.dataset.openSeat;
+          currentRole = 'player';
+          selectedTargetIdx = null;
+          selectedCardType = null;
+          localAskModalOpen = false;
+          localDrawOnlyModalOpen = false;
+          renderAll();
+        }
+      });
+
+      // Student View Switcher (Teacher Preview Only)
+      document.getElementById('viewSwitcher').addEventListener('change', function (e) {
+        const val = e.target.value;
+        selectedTargetIdx = null;
+        selectedCardType = null;
+        localAskModalOpen = false;
+        localDrawOnlyModalOpen = false;
+        if (val === 'host') {
+          currentRole = 'host';
+        } else if (val.indexOf('seat:') === 0) {
+          activeSeatId = val.slice(5);
+        }
+        renderAll();
+      });
+
+      // Hand Card Selection (1-Tap Auto-Target) + Bomb Draw + Safe Bonus Games Button
+      document.getElementById('playerHandGrid').addEventListener('click', function (e) {
+        if (e.target.closest('[data-open-bonus]')) {
+          BonusArcade.open('detective');
+          return;
+        }
+        const group = state.groups[activeGroupIdx];
+        const meIdx = group.players.findIndex(function (p) { return p.seat === activeSeatId; });
+        const targetIdx = getAutoTargetIdx(group, meIdx);
+
+        if (e.target.closest('[data-bomb-draw]')) {
+          if (targetIdx !== null) {
+            selectedTargetIdx = targetIdx;
+            localDrawOnlyModalOpen = true;
+            renderPlayerView();
+          }
+          return;
+        }
+
+        const btn = e.target.closest('[data-card-type]');
+        if (!btn || btn.disabled || targetIdx === null) return;
+        selectedTargetIdx = targetIdx;
+        selectedCardType = btn.dataset.cardType;
+        localAskModalOpen = true;
+        renderPlayerView();
+      });
+
+      // ESL Speaking Prompt Modal Controls
+      document.getElementById('btnSpeakPrompt').addEventListener('click', function () {
+        speakEnglish(currentPromptSpeech);
+      });
+
+      document.getElementById('btnPromptConfirm').addEventListener('click', function () {
+        const group = state.groups[activeGroupIdx];
+        const meIdx = group.players.findIndex(function (p) { return p.seat === activeSeatId; });
+        if (currentPromptMode === 'ask' && selectedTargetIdx !== null && selectedCardType) {
+          commitAsk(activeGroupIdx, meIdx, selectedTargetIdx, selectedCardType);
+        } else if (currentPromptMode === 'drawOnly' && selectedTargetIdx !== null) {
+          commitDrawOnly(activeGroupIdx, meIdx, selectedTargetIdx);
+        } else if (currentPromptMode === 'respond') {
+          commitRespond(activeGroupIdx);
+        }
+      });
+
+      document.getElementById('btnPromptCancel').addEventListener('click', function () {
+        localAskModalOpen = false;
+        localDrawOnlyModalOpen = false;
+        selectedCardType = null;
+        renderPlayerView();
+      });
+
+      // Go Fish Hidden Draw Click
+      document.getElementById('goFishCardsGrid').addEventListener('click', function (e) {
+        const btn = e.target.closest('[data-draw-idx]');
+        if (!btn) return;
+        commitGoFishDraw(activeGroupIdx, parseInt(btn.dataset.drawIdx, 10));
+      });
+
+      // Pair Celebration OK
+      document.getElementById('btnPairOk').addEventListener('click', function () {
+        clearTimeout(pairAutoCloseTimer);
+        pairAutoCloseTimer = null;
+        pairCelebrationQueue.shift();
+        renderPlayerView();
+      });
+
+      // Game Over -> Open Bonus Practice Games
+      document.getElementById('btnGameOverBonus').addEventListener('click', function () {
+        BonusArcade.open('detective');
+      });
+
+      // Per-Group Play Again (Advances to Round 2+ for Pro Mode)
+      document.getElementById('btnGameOverRestart').addEventListener('click', function () {
+        if (!state.allowPlayAgain) return;
+        const nextRound = (state.groups[activeGroupIdx].round || 1) + 1;
+        state.groups[activeGroupIdx] = createGroupState(activeGroupIdx, nextRound);
+        pairCelebrationQueue = [];
+        commitState();
+        if (state.proMode === 'auto' && nextRound === 2) {
+          showToast('⭐ Round 2! Pro Mode unlocked!');
+        }
+      });
+
+      // Multi-tab / Cloud Sync Subscription
+      SyncAdapter.subscribe(function (incoming) {
+        state = normalizeGameState(incoming);
+        renderAll();
+      });
+
+      /* -----------------------------------------------------------------------
+         10. INITIALIZATION
+         ----------------------------------------------------------------------- */
+      renderAll();
+      if (currentRole === 'host') {
+        SyncAdapter.save(state);
+      } else {
+        SyncAdapter.fetchRemote(function (incoming) {
+          state = normalizeGameState(incoming);
+          renderAll();
+        }, true);
+      }
+    })();
+  </script>
+</body>
+</html>
