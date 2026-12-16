@@ -1,0 +1,2718 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Teacher's Smartboard - Host</title>
+  <style>
+    /* =========================================================================
+       1. DESIGN TOKENS & BASE RESET (Zero External Dependencies)
+       ========================================================================= */
+    :root {
+      --bg: #F8F9FA;
+      --surface: #FFFFFF;
+      --surface-soft: #F1F5F9;
+      --border: #E2E8F0;
+      --navy: #1E293B;
+      --muted: #64748B;
+      --gold: #FFD166;
+      --gold-dark: #EAB308;
+      --radius-lg: 20px;
+      --radius-md: 14px;
+      --radius-sm: 10px;
+      --shadow-card: 0 4px 14px -2px rgba(30, 41, 59, 0.07), 0 2px 6px -1px rgba(30, 41, 59, 0.04);
+      --shadow-pop: 0 18px 38px -8px rgba(30, 41, 59, 0.22);
+      --font-main: 'Nunito', 'Fredoka', ui-rounded, 'SF Pro Rounded', 'PingFang TC', 'Microsoft JhengHei', 'Segoe UI', system-ui, sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      height: 100%;
+      background-color: var(--bg);
+      color: var(--navy);
+      font-family: var(--font-main);
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+
+    button, input {
+      font-family: inherit;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    .btn-press {
+      transition: transform 0.12s ease, background-color 0.15s ease, box-shadow 0.15s ease, opacity 0.15s ease;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .btn-press:active:not(:disabled) {
+      transform: scale(0.96);
+    }
+
+    .btn-press:disabled {
+      cursor: not-allowed;
+      opacity: 0.55;
+    }
+
+    /* Bilingual Text Hierarchy */
+    .bi-stack {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      line-height: 1.14;
+      text-align: left;
+    }
+
+    .bi-en {
+      font-weight: 800;
+      font-size: 0.9rem;
+    }
+
+    .bi-zh {
+      font-size: 0.72rem;
+      font-weight: 700;
+      opacity: 0.85;
+    }
+
+    /* =========================================================================
+       2. SMARTBOARD HOST SHELL (16:9 Clean Layout)
+       ========================================================================= */
+    .host-shell {
+      display: flex;
+      flex-direction: column;
+      min-height: 100vh;
+      height: 100vh;
+      max-width: 1600px;
+      margin: 0 auto;
+      padding: 10px 14px 12px;
+      gap: 10px;
+    }
+
+    @media (max-width: 960px) {
+      .host-shell {
+        height: auto;
+        min-height: 100vh;
+      }
+    }
+
+    .host-header {
+      background: var(--gold);
+      border: 2.5px solid #F59E0B;
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-card);
+      padding: 8px 14px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    .header-left {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      flex: 1;
+      min-width: 240px;
+    }
+
+    .title-input {
+      font-size: clamp(1.1rem, 2vw, 1.5rem);
+      font-weight: 900;
+      color: var(--navy);
+      background: rgba(255, 255, 255, 0.45);
+      border: 2px solid transparent;
+      border-radius: 12px;
+      padding: 4px 10px;
+      width: 100%;
+      max-width: 310px;
+      transition: background-color 0.15s, border-color 0.15s;
+    }
+
+    .title-input:hover { background: rgba(255, 255, 255, 0.75); }
+    .title-input:focus {
+      outline: none;
+      background: #FFFFFF;
+      border-color: var(--navy);
+    }
+
+    .header-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(255, 255, 255, 0.85);
+      border: 2px solid rgba(30, 41, 59, 0.14);
+      border-radius: 999px;
+      padding: 5px 12px;
+      font-weight: 800;
+      font-size: 0.86rem;
+      color: var(--navy);
+      white-space: nowrap;
+    }
+
+    .count-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: #22C55E;
+    }
+
+    .cloud-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: #94A3B8;
+    }
+
+    .cloud-dot.online {
+      background: #10B981;
+      box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.25);
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .pill-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      border: 2px solid transparent;
+      border-radius: 14px;
+      padding: 6px 12px;
+      white-space: nowrap;
+      font-weight: 800;
+    }
+
+    .btn-icon {
+      font-size: 1.12rem;
+      line-height: 1;
+    }
+
+    .btn-light {
+      background: #FFFFFF;
+      color: var(--navy);
+      border-color: rgba(30, 41, 59, 0.15);
+    }
+    .btn-light:hover { background: #F8FAFC; }
+
+    .btn-timer-active {
+      background: #1E293B;
+      color: #FFFFFF;
+      border-color: #0F172A;
+    }
+
+    .btn-qr {
+      background: #EEF2FF;
+      color: #3730A3;
+      border-color: #C7D2FE;
+    }
+    .btn-qr:hover { background: #E0E7FF; }
+
+    .btn-start {
+      background: #16A34A;
+      color: #FFFFFF;
+      border-color: #15803D;
+      box-shadow: 0 4px 12px rgba(22, 163, 74, 0.28);
+    }
+    .btn-start:hover { background: #15803D; }
+
+    /* Tools Dropdown */
+    .tools-wrap { position: relative; }
+
+    .tools-menu {
+      position: absolute;
+      top: calc(100% + 8px);
+      right: 0;
+      width: 295px;
+      background: var(--surface);
+      border: 2px solid var(--border);
+      border-radius: 18px;
+      box-shadow: var(--shadow-pop);
+      padding: 8px;
+      z-index: 60;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .tools-item {
+      width: 100%;
+      text-align: left;
+      background: transparent;
+      border: none;
+      border-radius: 12px;
+      padding: 8px 11px;
+      color: var(--navy);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      cursor: pointer;
+    }
+    .tools-item:hover { background: #F8FAFC; }
+    .tools-item.danger { color: #DC2626; }
+    .tools-item.danger:hover { background: #FEF2F2; }
+
+    .tools-divider {
+      height: 1px;
+      background: #E2E8F0;
+      margin: 4px 8px;
+    }
+
+    .tools-size-box {
+      padding: 6px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .tools-size-label {
+      font-size: 0.78rem;
+      font-weight: 800;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+    }
+
+    .size-toggle-group {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      background: #F1F5F9;
+      padding: 3px;
+      border-radius: 10px;
+      gap: 4px;
+    }
+
+    .size-opt {
+      border: none;
+      border-radius: 8px;
+      padding: 5px 8px;
+      font-weight: 800;
+      cursor: pointer;
+      background: transparent;
+      color: #475569;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      line-height: 1.15;
+    }
+
+    .size-opt.active {
+      background: #4F46E5;
+      color: #FFFFFF;
+    }
+
+    /* =========================================================================
+       3. COLLAPSIBLE VISUAL TIMER BAR
+       ========================================================================= */
+    .timer-bar {
+      background: var(--surface);
+      border: 2px solid var(--border);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-card);
+      padding: 9px 16px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+      flex-shrink: 0;
+      transition: background-color 0.25s, border-color 0.25s;
+    }
+
+    .timer-bar.time-up {
+      border-color: #EF4444;
+      background: #FEF2F2;
+      animation: softPulse 1s ease-in-out infinite;
+    }
+
+    @keyframes softPulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.28); }
+      50% { box-shadow: 0 0 0 10px rgba(239, 68, 68, 0); }
+    }
+
+    .timer-readout {
+      font-size: 1.9rem;
+      font-weight: 900;
+      min-width: 90px;
+      text-align: center;
+      color: var(--navy);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .timer-track {
+      flex: 1;
+      min-width: 140px;
+      height: 18px;
+      background: #F1F5F9;
+      border: 2px solid #E2E8F0;
+      border-radius: 999px;
+      padding: 2px;
+      overflow: hidden;
+    }
+
+    .timer-fill {
+      height: 100%;
+      width: 100%;
+      border-radius: 999px;
+      background: #22C55E;
+      transition: width 0.3s linear, background-color 0.3s ease;
+    }
+
+    .timer-controls {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .timer-chip {
+      border: 1.5px solid #CBD5E1;
+      background: #F8FAFC;
+      color: #334155;
+      border-radius: 10px;
+      padding: 5px 10px;
+      font-weight: 800;
+      font-size: 0.84rem;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .timer-chip:hover { background: #E2E8F0; }
+
+    .timer-chip.primary {
+      background: #4F46E5;
+      border-color: #4338CA;
+      color: #FFFFFF;
+      padding: 5px 12px;
+    }
+    .timer-chip.primary:hover { background: #4338CA; }
+
+    /* =========================================================================
+       4. 2x3 ROOM GRID (G1 - G6, Fixed Headers, 5-Seat 3-over-2 Layout)
+       ========================================================================= */
+    .rooms-grid {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      grid-template-rows: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    @media (max-width: 960px) {
+      .rooms-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        grid-template-rows: auto;
+      }
+    }
+
+    @media (max-width: 620px) {
+      .rooms-grid { grid-template-columns: 1fr; }
+    }
+
+    .room-card {
+      background: var(--surface);
+      border: 2.5px solid var(--border);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-card);
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      min-height: 190px;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+
+    .room-card.is-locked { border-color: #CBD5E1; }
+    .room-card.solo-warning {
+      border-color: #F59E0B;
+      box-shadow: 0 0 0 4px rgba(245, 158, 11, 0.28);
+    }
+
+    .room-header {
+      border-radius: 14px;
+      padding: 8px 12px;
+      color: #FFFFFF;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .room-title-fixed {
+      display: flex;
+      align-items: baseline;
+      gap: 7px;
+    }
+
+    .room-id { font-size: 1.45rem; font-weight: 900; line-height: 1; }
+    .room-zh-sub { font-size: 0.9rem; font-weight: 700; opacity: 0.92; }
+
+    .room-header-right {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .room-count {
+      font-size: 0.8rem;
+      font-weight: 800;
+      background: rgba(0, 0, 0, 0.22);
+      padding: 4px 9px;
+      border-radius: 999px;
+    }
+
+    .room-lock-btn {
+      border: none;
+      border-radius: 999px;
+      padding: 4px 10px;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background: rgba(255, 255, 255, 0.24);
+      color: #FFFFFF;
+      font-weight: 800;
+      font-size: 0.78rem;
+    }
+    .room-lock-btn:hover { background: rgba(255, 255, 255, 0.36); }
+    .room-lock-btn.locked { background: rgba(15, 23, 42, 0.82); }
+
+    .seats-grid {
+      flex: 1;
+      display: grid;
+      gap: 8px;
+      min-height: 0;
+    }
+
+    .seats-grid.size-5 {
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      grid-template-rows: repeat(2, minmax(0, 1fr));
+    }
+
+    .seats-grid.size-4 {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-template-rows: repeat(2, minmax(0, 1fr));
+    }
+
+    .seats-grid.size-5 .seat-pos-0 { grid-column: 1 / span 2; }
+    .seats-grid.size-5 .seat-pos-1 { grid-column: 3 / span 2; }
+    .seats-grid.size-5 .seat-pos-2 { grid-column: 5 / span 2; }
+    .seats-grid.size-5 .seat-pos-3 { grid-column: 2 / span 2; }
+    .seats-grid.size-5 .seat-pos-4 { grid-column: 4 / span 2; }
+
+    .seat-tile {
+      position: relative;
+      border-radius: 14px;
+      padding: 6px 4px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      gap: 2px;
+      min-height: 58px;
+      overflow: hidden;
+    }
+
+    .seat-tile.empty {
+      border: 2px dashed #CBD5E1;
+      color: #94A3B8;
+      background: #F8FAFC;
+    }
+    .seat-tile.empty:hover:not(.locked-empty) { border-color: #94A3B8; }
+
+    .seat-tile.locked-empty {
+      background: #F1F5F9 !important;
+      border-color: #CBD5E1 !important;
+      color: #94A3B8 !important;
+      opacity: 0.6;
+    }
+
+    .seat-tile.occupied {
+      background: #FFFFFF;
+      border: 2.5px solid var(--group-color);
+    }
+
+    .seat-badge {
+      position: absolute;
+      top: 5px;
+      left: 6px;
+      font-size: 0.68rem;
+      font-weight: 800;
+      padding: 1px 6px;
+      border-radius: 999px;
+      color: var(--group-text);
+      background: var(--group-soft);
+    }
+
+    .seat-lock-icon {
+      position: absolute;
+      top: 5px;
+      right: 6px;
+      font-size: 0.72rem;
+      opacity: 0.75;
+    }
+
+    .seat-empty-id { font-size: 1.12rem; font-weight: 800; }
+    .seat-avatar { font-size: 1.38rem; line-height: 1; margin-top: 10px; }
+
+    .seat-name {
+      font-size: 0.86rem;
+      font-weight: 800;
+      color: var(--navy);
+      max-width: 100%;
+      padding: 0 4px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* =========================================================================
+       5. STUDENT / IPAD PLAYER VIEW (3 Clear Steps, NO Random Button)
+       ========================================================================= */
+    .player-shell {
+      min-height: 100vh;
+      padding: 16px;
+      max-width: 680px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .preview-banner {
+      background: #1E293B;
+      color: #FFFFFF;
+      border-radius: 16px;
+      padding: 10px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 0.9rem;
+      font-weight: 800;
+    }
+
+    .back-host-btn {
+      background: var(--gold);
+      color: var(--navy);
+      border: none;
+      border-radius: 10px;
+      padding: 6px 12px;
+      font-weight: 900;
+      font-size: 0.84rem;
+    }
+
+    .player-top-card {
+      background: var(--gold);
+      border: 2px solid #F59E0B;
+      border-radius: var(--radius-lg);
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      box-shadow: var(--shadow-card);
+    }
+
+    .player-game-title { font-size: 1.2rem; font-weight: 900; color: var(--navy); }
+
+    .player-timer-pill {
+      font-weight: 900;
+      font-size: 0.98rem;
+      background: #FFFFFF;
+      color: var(--navy);
+      border: 2px solid rgba(30, 41, 59, 0.15);
+      padding: 4px 12px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+
+    .step-card {
+      background: var(--surface);
+      border: 2px solid var(--border);
+      border-radius: 24px;
+      padding: 20px;
+      box-shadow: var(--shadow-card);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .step-heading {
+      font-size: 1.45rem;
+      font-weight: 900;
+      text-align: center;
+      color: var(--navy);
+      line-height: 1.25;
+    }
+
+    .step-heading-zh {
+      display: block;
+      font-size: 1.02rem;
+      font-weight: 700;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .kid-input {
+      width: 100%;
+      border: 2.5px solid #CBD5E1;
+      border-radius: 16px;
+      padding: 13px 16px;
+      font-size: 1.18rem;
+      font-weight: 800;
+      text-align: center;
+      color: var(--navy);
+    }
+    .kid-input:focus {
+      outline: none;
+      border-color: #4F46E5;
+      background: #F8FAFF;
+    }
+
+    .avatar-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+    }
+
+    .avatar-choice {
+      border: 2.5px solid #E2E8F0;
+      background: #F8FAFC;
+      border-radius: 16px;
+      padding: 9px;
+      font-size: 1.85rem;
+      text-align: center;
+    }
+
+    .avatar-choice.selected {
+      border-color: #4F46E5;
+      background: #EEF2FF;
+      box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.22);
+    }
+
+    .big-cta {
+      width: 100%;
+      border: none;
+      border-radius: 18px;
+      padding: 13px 18px;
+      font-size: 1.1rem;
+      font-weight: 900;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    .cta-indigo { background: #4F46E5; color: #FFFFFF; }
+    .cta-indigo:hover:not(:disabled) { background: #4338CA; }
+    .cta-green { background: #16A34A; color: #FFFFFF; }
+    .cta-green:hover:not(:disabled) { background: #15803D; }
+    .cta-slate { background: #F1F5F9; color: #334155; }
+    .cta-slate:hover:not(:disabled) { background: #E2E8F0; }
+
+    .locked-banner {
+      background: #FFFBEB;
+      border: 2px solid #FCD34D;
+      color: #92400E;
+      border-radius: 16px;
+      padding: 11px 14px;
+      text-align: center;
+      font-weight: 800;
+    }
+
+    .picker-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    @media (max-width: 520px) {
+      .picker-grid { grid-template-columns: 1fr; }
+    }
+
+    .picker-group {
+      border: 2px solid #E2E8F0;
+      background: #F8FAFC;
+      border-radius: 18px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .picker-group.locked { opacity: 0.62; background: #F1F5F9; }
+
+    .picker-group-head {
+      border-radius: 12px;
+      padding: 6px 10px;
+      color: #FFFFFF;
+      font-weight: 900;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .picker-seat-btn {
+      border-radius: 12px;
+      padding: 10px 4px;
+      font-size: 1rem;
+      font-weight: 900;
+      border: 2px solid var(--group-color);
+      background: #FFFFFF;
+      color: var(--group-text);
+    }
+
+    .picker-seat-btn:disabled {
+      border-color: #CBD5E1;
+      background: #E2E8F0;
+      color: #94A3B8;
+    }
+
+    /* Step 3 Confirmation + Mini Map */
+    .confirm-card {
+      border-radius: 24px;
+      border: 3px solid var(--group-color);
+      background: var(--group-soft);
+      color: var(--group-text);
+      padding: 20px 18px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      box-shadow: var(--shadow-card);
+    }
+
+    .waiting-banner {
+      background: #EEF2FF;
+      border: 2px solid #C7D2FE;
+      color: #3730A3;
+      border-radius: 16px;
+      padding: 12px 16px;
+      text-align: center;
+      font-weight: 900;
+      font-size: 0.96rem;
+    }
+
+    .confirm-avatar { font-size: 3.1rem; line-height: 1; }
+    .confirm-name { font-size: 1.75rem; font-weight: 900; color: var(--navy); }
+
+    .confirm-badges {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px;
+      margin-top: 4px;
+    }
+
+    .confirm-badge {
+      background: var(--group-color);
+      color: #FFFFFF;
+      border-radius: 16px;
+      padding: 8px 18px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-width: 120px;
+    }
+
+    .confirm-badge-label { font-size: 0.72rem; font-weight: 700; opacity: 0.9; }
+    .confirm-badge-val { font-size: 1.3rem; font-weight: 900; }
+
+    .mini-map-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .mini-group {
+      border: 2px solid #E2E8F0;
+      background: #F8FAFC;
+      border-radius: 14px;
+      padding: 6px;
+      opacity: 0.5;
+    }
+
+    .mini-group.mine {
+      opacity: 1;
+      border-color: var(--group-color);
+      background: var(--group-soft);
+    }
+
+    .mini-group-head {
+      text-align: center;
+      font-size: 0.74rem;
+      font-weight: 900;
+      border-radius: 8px;
+      padding: 2px 0;
+      margin-bottom: 5px;
+      background: #E2E8F0;
+      color: #64748B;
+    }
+
+    .mini-group.mine .mini-group-head {
+      background: var(--group-color);
+      color: #FFFFFF;
+    }
+
+    .mini-seat {
+      border-radius: 6px;
+      padding: 4px 2px;
+      text-align: center;
+      font-size: 0.72rem;
+      font-weight: 800;
+      background: #FFFFFF;
+      color: #94A3B8;
+      border: 1px solid #E2E8F0;
+    }
+
+    .mini-seat.me {
+      background: var(--group-color);
+      color: #FFFFFF;
+      border-color: var(--group-color);
+      animation: seatGlow 1.3s ease-in-out infinite;
+    }
+
+    @keyframes seatGlow {
+      0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(30, 41, 59, 0.25); }
+      50% { transform: scale(1.08); box-shadow: 0 0 0 6px rgba(30, 41, 59, 0); }
+    }
+
+    .step3-actions {
+      display: flex;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    /* =========================================================================
+       6. MODALS & TOAST
+       ========================================================================= */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.48);
+      backdrop-filter: blur(3px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 100;
+    }
+
+    .modal-card {
+      background: var(--surface);
+      border: 2px solid var(--border);
+      border-radius: 24px;
+      box-shadow: var(--shadow-pop);
+      width: 100%;
+      max-width: 460px;
+      max-height: 92vh;
+      overflow-y: auto;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .modal-title { font-size: 1.2rem; font-weight: 900; }
+
+    .close-btn {
+      border: none;
+      background: #F1F5F9;
+      color: #475569;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-weight: 800;
+      font-size: 0.84rem;
+    }
+
+    .qr-box {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      background: #F8FAFC;
+      border: 2px dashed #CBD5E1;
+      border-radius: 18px;
+      padding: 16px;
+    }
+
+    .qr-svg-wrap {
+      width: 210px;
+      height: 210px;
+      border-radius: 14px;
+      background: #FFFFFF;
+      padding: 10px;
+      border: 2px solid #E2E8F0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .qr-svg-wrap svg { width: 100%; height: 100%; display: block; }
+
+    .session-code-big {
+      font-size: 2rem;
+      font-weight: 900;
+      letter-spacing: 0.16em;
+      color: #3730A3;
+    }
+
+    .deck-options {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .deck-opt-btn {
+      border: 2.5px solid #E2E8F0;
+      background: #F8FAFC;
+      border-radius: 16px;
+      padding: 12px;
+      text-align: left;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .deck-opt-btn.active {
+      border-color: #4F46E5;
+      background: #EEF2FF;
+    }
+
+    .custom-words-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .small-input {
+      width: 100%;
+      border: 2px solid #CBD5E1;
+      border-radius: 12px;
+      padding: 8px 10px;
+      font-size: 0.92rem;
+      font-weight: 700;
+      color: var(--navy);
+    }
+    .small-input:focus { outline: none; border-color: #4F46E5; }
+
+    .warn-list {
+      background: #FFFBEB;
+      border: 2px solid #FCD34D;
+      border-radius: 14px;
+      padding: 12px;
+      font-weight: 800;
+      color: #92400E;
+      font-size: 0.94rem;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: var(--navy);
+      color: #FFFFFF;
+      font-weight: 800;
+      font-size: 0.92rem;
+      padding: 10px 18px;
+      border-radius: 999px;
+      box-shadow: var(--shadow-pop);
+      z-index: 200;
+      pointer-events: none;
+      white-space: nowrap;
+    }
+  </style>
+</head>
+<body>
+  <!-- =========================================================================
+       HOST SMARTBOARD VIEW
+       ========================================================================= -->
+  <div id="hostView" class="host-shell">
+    <header class="host-header">
+      <div class="header-left">
+        <input
+          id="hostTitleInput"
+          type="text"
+          class="title-input"
+          value="Animal Bomb! 動物炸彈"
+          aria-label="Session title"
+        />
+        <span class="header-pill" title="Seated students">
+          <span class="count-dot"></span>
+          <span id="hostCountText">0 / 30</span>
+        </span>
+        <span id="hostDeckBadge" class="header-pill" title="Active Deck">
+          🐾 Animals 動物
+        </span>
+        <span id="hostCloudBadge" class="header-pill hidden" title="Cloud Sync Status">
+          <span id="hostCloudDot" class="cloud-dot"></span>
+          <span id="hostCloudText">Local</span>
+        </span>
+      </div>
+
+      <div class="header-actions">
+        <button id="btnToggleTimer" type="button" class="pill-btn btn-light btn-press">
+          <span class="btn-icon">⏱️</span>
+          <span class="bi-stack">
+            <span class="bi-en">Timer</span>
+            <span class="bi-zh">計時器</span>
+          </span>
+        </button>
+
+        <button id="btnOpenQr" type="button" class="pill-btn btn-qr btn-press">
+          <span class="btn-icon">📱</span>
+          <span class="bi-stack">
+            <span class="bi-en">QR Join</span>
+            <span class="bi-zh">掃碼加入</span>
+          </span>
+        </button>
+
+        <button id="btnStartGame" type="button" class="pill-btn btn-start btn-press">
+          <span class="btn-icon">🚀</span>
+          <span class="bi-stack">
+            <span class="bi-en">Start Game</span>
+            <span class="bi-zh">開始遊戲</span>
+          </span>
+        </button>
+
+        <div class="tools-wrap">
+          <button id="btnTools" type="button" class="pill-btn btn-light btn-press">
+            <span class="btn-icon">⚙️</span>
+            <span class="bi-stack">
+              <span class="bi-en">Tools</span>
+              <span class="bi-zh">工具</span>
+            </span>
+          </button>
+
+          <div id="toolsMenu" class="tools-menu hidden">
+            <button id="toolPreviewStudent" type="button" class="tools-item">
+              <span class="btn-icon">📱</span>
+              <span class="bi-stack">
+                <span class="bi-en">Preview Student View</span>
+                <span class="bi-zh">預覽學生畫面</span>
+              </span>
+            </button>
+
+            <button id="toolDeckPreset" type="button" class="tools-item">
+              <span class="btn-icon">📚</span>
+              <span class="bi-stack">
+                <span class="bi-en">Deck Preset</span>
+                <span class="bi-zh">牌組主題</span>
+              </span>
+            </button>
+
+            <div class="tools-size-box">
+              <div class="tools-size-label">
+                <span>👥 Group Size</span>
+                <span>每組人數</span>
+              </div>
+              <div class="size-toggle-group">
+                <button id="toolSize4" type="button" class="size-opt">
+                  <span style="font-size:0.84rem;">4 Seats</span>
+                  <span style="font-size:0.72rem;opacity:0.85;">4人座</span>
+                </button>
+                <button id="toolSize5" type="button" class="size-opt active">
+                  <span style="font-size:0.84rem;">5 Seats</span>
+                  <span style="font-size:0.72rem;opacity:0.85;">5人座</span>
+                </button>
+              </div>
+            </div>
+
+            <button id="toolCloudSync" type="button" class="tools-item">
+              <span class="btn-icon">☁️</span>
+              <span class="bi-stack">
+                <span class="bi-en">Cloud Sync</span>
+                <span class="bi-zh">雲端連線</span>
+              </span>
+            </button>
+
+            <div class="tools-divider"></div>
+
+            <button id="toolAddDemo" type="button" class="tools-item">
+              <span class="btn-icon">✨</span>
+              <span class="bi-stack">
+                <span class="bi-en">Add Demo Students</span>
+                <span class="bi-zh">加入示範學生</span>
+              </span>
+            </button>
+
+            <button id="toolLockAll" type="button" class="tools-item">
+              <span id="toolLockAllIcon" class="btn-icon">🔒</span>
+              <span class="bi-stack">
+                <span id="toolLockAllEn" class="bi-en">Lock All Rooms</span>
+                <span id="toolLockAllZh" class="bi-zh">全部鎖定・解鎖</span>
+              </span>
+            </button>
+
+            <button id="toolResetAll" type="button" class="tools-item danger">
+              <span class="btn-icon">🔄</span>
+              <span class="bi-stack">
+                <span class="bi-en">Reset All Seats</span>
+                <span class="bi-zh">重置所有座位</span>
+              </span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Collapsible Kid-Friendly Timer Bar -->
+    <section id="hostTimerBar" class="timer-bar hidden" aria-label="Game Timer">
+      <div id="hostTimerDisplay" class="timer-readout">03:00</div>
+      <div class="timer-track">
+        <div id="hostTimerFill" class="timer-fill"></div>
+      </div>
+      <div class="timer-controls">
+        <button type="button" class="timer-chip btn-press" data-preset="60">1m</button>
+        <button type="button" class="timer-chip btn-press" data-preset="120">2m</button>
+        <button type="button" class="timer-chip btn-press" data-preset="180">3m</button>
+        <button type="button" class="timer-chip btn-press" data-preset="300">5m</button>
+        <button type="button" class="timer-chip btn-press" data-delta="-30">-30s</button>
+        <button type="button" class="timer-chip btn-press" data-delta="30">+30s</button>
+        <button id="btnTimerStartPause" type="button" class="timer-chip primary btn-press">
+          <span id="timerStartIcon">▶</span>
+          <span id="timerStartText">Start 開始</span>
+        </button>
+        <button id="btnTimerReset" type="button" class="timer-chip btn-press">↺ Reset 重設</button>
+      </div>
+    </section>
+
+    <!-- 2x3 Color-Coded Room Grid (G1 - G6) -->
+    <main id="hostRoomsGrid" class="rooms-grid" aria-label="Game Rooms"></main>
+  </div>
+
+  <!-- =========================================================================
+       STUDENT / IPAD PLAYER VIEW (3 Clear Steps, NO Random Pick)
+       ========================================================================= -->
+  <div id="playerView" class="player-shell hidden">
+    <div id="previewBanner" class="preview-banner hidden">
+      <span>👀 Student Preview / 學生畫面預覽</span>
+      <button id="btnBackToHost" type="button" class="back-host-btn btn-press">
+        ← Back to Host / 返回老師畫面
+      </button>
+    </div>
+
+    <div class="player-top-card">
+      <span id="playerGameTitle" class="player-game-title">Animal Bomb! 動物炸彈</span>
+      <span id="playerTimerPill" class="player-timer-pill hidden">⏱️ 03:00</span>
+    </div>
+
+    <!-- Step 1: Name & Avatar -->
+    <section id="playerStep1" class="step-card">
+      <h2 class="step-heading">
+        Who are you?
+        <span class="step-heading-zh">你是誰？</span>
+      </h2>
+      <input
+        id="studentNameInput"
+        type="text"
+        maxlength="18"
+        placeholder="Your Name / 你的名字"
+        class="kid-input"
+      />
+      <div style="text-align:center;font-weight:800;color:#64748B;font-size:0.95rem;">
+        Pick a Buddy / 選一個頭像
+      </div>
+      <div id="studentAvatarGrid" class="avatar-grid"></div>
+      <button id="btnStep1Next" type="button" class="big-cta cta-indigo btn-press">
+        <span>Next / 下一步</span><span>→</span>
+      </button>
+    </section>
+
+    <!-- Step 2: Pick a Seat (Manual Only) -->
+    <section id="playerStep2" class="step-card hidden">
+      <h2 class="step-heading">
+        Pick Your Seat
+        <span class="step-heading-zh">選擇座位</span>
+      </h2>
+      <div id="playerAllLockedBanner" class="locked-banner hidden">
+        🔒 All rooms are locked / 所有組別已鎖定
+      </div>
+      <div id="playerPickerGrid" class="picker-grid"></div>
+      <button id="btnStep2Back" type="button" class="pill-btn btn-light btn-press" style="align-self:center;border-color:#CBD5E1;">
+        ← Back / 返回
+      </button>
+    </section>
+
+    <!-- Step 3: Seated Confirmation + Mini Map -->
+    <section id="playerStep3" class="hidden" style="display:flex;flex-direction:column;gap:14px;">
+      <div class="waiting-banner">
+        ⏳ Waiting for teacher to start... / 等待老師開始遊戲...
+      </div>
+
+      <div id="confirmCard" class="confirm-card">
+        <div style="font-size:1.1rem;font-weight:900;">🎉 You're In! / 已入座！</div>
+        <div id="confirmAvatar" class="confirm-avatar">🐶</div>
+        <div id="confirmName" class="confirm-name">Student</div>
+        <div class="confirm-badges">
+          <div class="confirm-badge">
+            <span class="confirm-badge-label">Group / 組別</span>
+            <span id="confirmGroupVal" class="confirm-badge-val">G1 第1組</span>
+          </div>
+          <div class="confirm-badge">
+            <span class="confirm-badge-label">Seat / 座位</span>
+            <span id="confirmSeatVal" class="confirm-badge-val">i1</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="step-card" style="padding:16px;gap:10px;">
+        <div style="text-align:center;font-weight:800;color:#475569;font-size:0.95rem;">
+          📍 Find your glowing seat / 找到發光的座位
+        </div>
+        <div id="playerMiniMap" class="mini-map-grid"></div>
+      </div>
+
+      <div class="step3-actions">
+        <button id="btnChangeSeat" type="button" class="pill-btn btn-light btn-press" style="border-color:#CBD5E1;">
+          🔄 Change Seat / 換座位
+        </button>
+        <button id="btnLeaveSeat" type="button" class="pill-btn btn-light btn-press" style="border-color:#FECACA;color:#DC2626;">
+          🚪 Leave / 離開
+        </button>
+      </div>
+      <div id="changeSeatLockMsg" class="hidden" style="text-align:center;font-size:0.86rem;font-weight:800;color:#64748B;"></div>
+    </section>
+  </div>
+
+  <!-- =========================================================================
+       MODALS
+       ========================================================================= -->
+  <!-- 1. QR Join Modal -->
+  <div id="qrModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3 class="modal-title">📱 Scan to Join / 掃碼加入</h3>
+        <button id="btnCloseQr" type="button" class="close-btn btn-press">Close 關閉</button>
+      </div>
+      <div class="qr-box">
+        <div id="qrSvgWrap" class="qr-svg-wrap" aria-label="QR Code"></div>
+        <div style="font-size:0.82rem;font-weight:800;color:#64748B;">Session Code / 房間代碼</div>
+        <div id="qrSessionCode" class="session-code-big">PLAY</div>
+      </div>
+      <button id="btnCopyJoinLink" type="button" class="big-cta cta-indigo btn-press" style="font-size:1rem;padding:12px;">
+        <span>📋</span><span>Copy Link / 複製連結</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- 2. Seat Edit Modal (Host) -->
+  <div id="seatModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3 id="seatModalTitle" class="modal-title">Edit Seat</h3>
+        <button id="btnCloseSeatModal" type="button" class="close-btn btn-press">Cancel 取消</button>
+      </div>
+      <input
+        id="seatNameInput"
+        type="text"
+        maxlength="18"
+        placeholder="Student Name / 學生名字"
+        class="kid-input"
+        style="font-size:1.1rem;padding:10px 14px;"
+      />
+      <div id="seatAvatarGrid" class="avatar-grid"></div>
+      <div style="display:flex;gap:8px;margin-top:4px;">
+        <button id="btnClearSeat" type="button" class="pill-btn btn-light btn-press" style="flex:1;justify-content:center;color:#DC2626;border-color:#FECACA;">
+          Remove / 移除
+        </button>
+        <button id="btnSaveSeat" type="button" class="pill-btn btn-start btn-press" style="flex:1;justify-content:center;">
+          Save / 儲存
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3. Deck Preset Modal -->
+  <div id="deckModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3 class="modal-title">📚 Deck Preset / 牌組主題</h3>
+        <button id="btnCloseDeckModal" type="button" class="close-btn btn-press">Close 關閉</button>
+      </div>
+      <div id="deckOptionsGrid" class="deck-options"></div>
+      <div id="customWordsBox" class="hidden" style="display:flex;flex-direction:column;gap:8px;">
+        <div style="font-size:0.86rem;font-weight:800;color:#475569;">Custom 6 Words / 自訂 6 個單字:</div>
+        <div class="custom-words-grid">
+          <input type="text" class="small-input custom-word-input" data-idx="0" placeholder="Word 1" maxlength="16" />
+          <input type="text" class="small-input custom-word-input" data-idx="1" placeholder="Word 2" maxlength="16" />
+          <input type="text" class="small-input custom-word-input" data-idx="2" placeholder="Word 3" maxlength="16" />
+          <input type="text" class="small-input custom-word-input" data-idx="3" placeholder="Word 4" maxlength="16" />
+          <input type="text" class="small-input custom-word-input" data-idx="4" placeholder="Word 5" maxlength="16" />
+          <input type="text" class="small-input custom-word-input" data-idx="5" placeholder="Word 6" maxlength="16" />
+        </div>
+      </div>
+      <button id="btnSaveDeck" type="button" class="big-cta cta-indigo btn-press" style="font-size:1rem;padding:12px;">
+        Save Deck / 儲存牌組
+      </button>
+    </div>
+  </div>
+
+  <!-- 4. Cloud Sync (Firebase RTDB REST) Modal -->
+  <div id="cloudModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3 class="modal-title">☁️ Cloud Sync / 雲端連線</h3>
+        <button id="btnCloseCloudModal" type="button" class="close-btn btn-press">Close 關閉</button>
+      </div>
+      <p style="font-size:0.86rem;color:#475569;line-height:1.45;font-weight:700;">
+        Optional: Paste your Firebase Realtime Database URL for live multi-device iPad sync. Leave blank for offline/same-device mode.
+      </p>
+      <input
+        id="firebaseUrlInput"
+        type="url"
+        class="small-input"
+        placeholder="https://your-project-default-rtdb.firebaseio.com"
+      />
+      <div id="cloudTestStatus" style="font-size:0.84rem;font-weight:800;color:#64748B;">
+        Status: Offline / Local Mode (本機模式)
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button id="btnTestCloud" type="button" class="pill-btn btn-light btn-press" style="flex:1;justify-content:center;border-color:#CBD5E1;">
+          Test 測試
+        </button>
+        <button id="btnClearCloud" type="button" class="pill-btn btn-light btn-press" style="flex:1;justify-content:center;color:#DC2626;border-color:#FECACA;">
+          Clear 清除
+        </button>
+        <button id="btnSaveCloud" type="button" class="pill-btn btn-start btn-press" style="flex:1;justify-content:center;">
+          Save 儲存
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 5. Start Game Warning Modal (1-Player Group or Empty Class) -->
+  <div id="startWarnModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3 class="modal-title">⚠️ Check Groups / 確認分組</h3>
+        <button id="btnCloseStartWarn" type="button" class="close-btn btn-press">Close 關閉</button>
+      </div>
+      <div id="startWarnMessage" class="warn-list"></div>
+      <div style="display:flex;gap:8px;">
+        <button id="btnWarnGoBack" type="button" class="big-cta cta-slate btn-press" style="font-size:0.95rem;padding:11px;">
+          Go Back & Fix / 返回調整
+        </button>
+        <button id="btnWarnStartAnyway" type="button" class="big-cta cta-green btn-press" style="font-size:0.95rem;padding:11px;">
+          Start Anyway / 仍要開始
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="toast hidden"></div>
+
+  <!-- =========================================================================
+       SELF-CONTAINED APPLICATION LOGIC + PURE-JS QR GENERATOR
+       ========================================================================= -->
+  <script>
+    (function () {
+      'use strict';
+
+      /* -----------------------------------------------------------------------
+         1. PURE-JS OFFLINE SVG QR CODE GENERATOR (Byte Mode, EC Level L)
+         ----------------------------------------------------------------------- */
+      const QRGen = (function () {
+        const EXP = new Uint8Array(512);
+        const LOG = new Uint8Array(256);
+        let x = 1;
+        for (let i = 0; i < 255; i++) {
+          EXP[i] = x;
+          LOG[x] = i;
+          x <<= 1;
+          if (x & 0x100) x ^= 0x11D;
+        }
+        for (let i = 255; i < 512; i++) EXP[i] = EXP[i - 255];
+
+        function gfMul(a, b) {
+          return (a === 0 || b === 0) ? 0 : EXP[LOG[a] + LOG[b]];
+        }
+
+        function rsGenPoly(ecLen) {
+          let poly = [1];
+          for (let i = 0; i < ecLen; i++) {
+            const next = new Array(poly.length + 1).fill(0);
+            for (let j = 0; j < poly.length; j++) {
+              next[j] ^= poly[j];
+              next[j + 1] ^= gfMul(poly[j], EXP[i]);
+            }
+            poly = next;
+          }
+          return poly;
+        }
+
+        function rsEncode(data, ecLen) {
+          const gen = rsGenPoly(ecLen);
+          const res = new Uint8Array(ecLen);
+          for (let i = 0; i < data.length; i++) {
+            const factor = data[i] ^ res[0];
+            for (let j = 0; j < ecLen - 1; j++) res[j] = res[j + 1];
+            res[ecLen - 1] = 0;
+            for (let j = 0; j < ecLen; j++) res[j] ^= gfMul(gen[j + 1], factor);
+          }
+          return res;
+        }
+
+        const VERSIONS = [
+          null,
+          { size: 21, data: 19, ec: 7, blocks: 1, align: [] },
+          { size: 25, data: 34, ec: 10, blocks: 1, align: [6, 18] },
+          { size: 29, data: 55, ec: 15, blocks: 1, align: [6, 22] },
+          { size: 33, data: 80, ec: 20, blocks: 1, align: [6, 26] },
+          { size: 37, data: 108, ec: 26, blocks: 1, align: [6, 30] },
+          { size: 41, data: 136, ec: 18, blocks: 2, align: [6, 34] }
+        ];
+
+        function encode(text) {
+          const bytes = [];
+          for (let i = 0; i < text.length; i++) {
+            const c = text.charCodeAt(i);
+            bytes.push(c < 128 ? c : 63);
+          }
+          let ver = 1;
+          while (ver < VERSIONS.length - 1 && bytes.length + 3 > VERSIONS[ver].data) ver++;
+          const info = VERSIONS[ver];
+          const size = info.size;
+
+          const bits = [];
+          function pushBits(val, len) {
+            for (let i = len - 1; i >= 0; i--) bits.push((val >> i) & 1);
+          }
+          pushBits(4, 4);
+          pushBits(bytes.length, 8);
+          bytes.forEach(function (b) { pushBits(b, 8); });
+          for (let i = 0; i < 4 && bits.length < info.data * 8; i++) bits.push(0);
+          while (bits.length % 8 !== 0) bits.push(0);
+
+          const codewords = [];
+          for (let i = 0; i < bits.length; i += 8) {
+            let b = 0;
+            for (let j = 0; j < 8; j++) b = (b << 1) | bits[i + j];
+            codewords.push(b);
+          }
+          const pads = [0xEC, 0x11];
+          let pIdx = 0;
+          while (codewords.length < info.data) {
+            codewords.push(pads[pIdx % 2]);
+            pIdx++;
+          }
+
+          const blockSize = info.data / info.blocks;
+          const dataBlocks = [];
+          const ecBlocks = [];
+          for (let b = 0; b < info.blocks; b++) {
+            const slice = codewords.slice(b * blockSize, (b + 1) * blockSize);
+            dataBlocks.push(slice);
+            ecBlocks.push(rsEncode(slice, info.ec));
+          }
+
+          const finalBits = [];
+          for (let i = 0; i < blockSize; i++) {
+            for (let b = 0; b < info.blocks; b++) {
+              const v = dataBlocks[b][i];
+              for (let k = 7; k >= 0; k--) finalBits.push((v >> k) & 1);
+            }
+          }
+          for (let i = 0; i < info.ec; i++) {
+            for (let b = 0; b < info.blocks; b++) {
+              const v = ecBlocks[b][i];
+              for (let k = 7; k >= 0; k--) finalBits.push((v >> k) & 1);
+            }
+          }
+
+          const mat = Array.from({ length: size }, function () { return new Int8Array(size).fill(-1); });
+          const isFunc = Array.from({ length: size }, function () { return new Uint8Array(size); });
+
+          function setMod(r, c, val, func) {
+            if (r < 0 || c < 0 || r >= size || c >= size) return;
+            mat[r][c] = val ? 1 : 0;
+            if (func) isFunc[r][c] = 1;
+          }
+
+          function drawFinder(r, c) {
+            for (let dr = -1; dr <= 7; dr++) {
+              for (let dc = -1; dc <= 7; dc++) {
+                const rr = r + dr, cc = c + dc;
+                if (rr < 0 || cc < 0 || rr >= size || cc >= size) continue;
+                const inside = dr >= 0 && dr <= 6 && dc >= 0 && dc <= 6;
+                const dark = inside && (
+                  dr === 0 || dr === 6 || dc === 0 || dc === 6 ||
+                  (dr >= 2 && dr <= 4 && dc >= 2 && dc <= 4)
+                );
+                setMod(rr, cc, dark, true);
+              }
+            }
+          }
+
+          drawFinder(0, 0);
+          drawFinder(0, size - 7);
+          drawFinder(size - 7, 0);
+
+          if (info.align.length) {
+            for (let i = 0; i < info.align.length; i++) {
+              for (let j = 0; j < info.align.length; j++) {
+                const r = info.align[i], c = info.align[j];
+                if (isFunc[r][c]) continue;
+                for (let dr = -2; dr <= 2; dr++) {
+                  for (let dc = -2; dc <= 2; dc++) {
+                    const dark = Math.max(Math.abs(dr), Math.abs(dc)) !== 1;
+                    setMod(r + dr, c + dc, dark, true);
+                  }
+                }
+              }
+            }
+          }
+
+          for (let i = 8; i < size - 8; i++) {
+            setMod(6, i, i % 2 === 0, true);
+            setMod(i, 6, i % 2 === 0, true);
+          }
+
+          setMod(size - 8, 8, 1, true);
+          for (let i = 0; i < 9; i++) {
+            if (!isFunc[8][i]) setMod(8, i, 0, true);
+            if (!isFunc[i][8]) setMod(i, 8, 0, true);
+          }
+          for (let i = size - 8; i < size; i++) {
+            if (!isFunc[8][i]) setMod(8, i, 0, true);
+            if (!isFunc[i][8]) setMod(i, 8, 0, true);
+          }
+
+          let bitIdx = 0;
+          let up = true;
+          for (let col = size - 1; col >= 1; col -= 2) {
+            if (col === 6) col--;
+            for (let i = 0; i < size; i++) {
+              const r = up ? (size - 1 - i) : i;
+              for (let dc = 0; dc < 2; dc++) {
+                const c = col - dc;
+                if (isFunc[r][c]) continue;
+                const bit = bitIdx < finalBits.length ? finalBits[bitIdx++] : 0;
+                const masked = ((r + c) % 2 === 0) ? (bit ^ 1) : bit;
+                mat[r][c] = masked;
+              }
+            }
+            up = !up;
+          }
+
+          const fmt = 0x77C4;
+          for (let i = 0; i <= 5; i++) setMod(8, i, (fmt >> (14 - i)) & 1, true);
+          setMod(8, 7, (fmt >> 8) & 1, true);
+          setMod(8, 8, (fmt >> 7) & 1, true);
+          setMod(7, 8, (fmt >> 6) & 1, true);
+          for (let i = 0; i <= 5; i++) setMod(5 - i, 8, (fmt >> (5 - i)) & 1, true);
+          for (let i = 0; i < 8; i++) setMod(8, size - 1 - i, (fmt >> i) & 1, true);
+          for (let i = 0; i < 7; i++) setMod(size - 7 + i, 8, (fmt >> (14 - i)) & 1, true);
+
+          const quiet = 2;
+          const total = size + quiet * 2;
+          let paths = '';
+          for (let r = 0; r < size; r++) {
+            for (let c = 0; c < size; c++) {
+              if (mat[r][c] === 1) {
+                paths += '<rect x="' + (c + quiet) + '" y="' + (r + quiet) + '" width="1" height="1"/>';
+              }
+            }
+          }
+          return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + total + ' ' + total + '" shape-rendering="crispEdges">' +
+            '<rect width="' + total + '" height="' + total + '" fill="#FFFFFF"/>' +
+            '<g fill="#1E293B">' + paths + '</g></svg>';
+        }
+
+        return { toSvg: encode };
+      })();
+
+      /* -----------------------------------------------------------------------
+         2. CONSTANTS & SHARED DATA CONTRACT
+         ----------------------------------------------------------------------- */
+      const GROUP_THEMES = [
+        { id: 'G1', zh: '第1組', color: '#EF4444', soft: '#FEF2F2', text: '#B91C1C' },
+        { id: 'G2', zh: '第2組', color: '#F97316', soft: '#FFF7ED', text: '#C2410C' },
+        { id: 'G3', zh: '第3組', color: '#22C55E', soft: '#F0FDF4', text: '#15803D' },
+        { id: 'G4', zh: '第4組', color: '#0EA5E9', soft: '#F0F9FF', text: '#0369A1' },
+        { id: 'G5', zh: '第5組', color: '#A855F7', soft: '#FAF5FF', text: '#7E22CE' },
+        { id: 'G6', zh: '第6組', color: '#EC4899', soft: '#FDF2F8', text: '#BE185D' }
+      ];
+
+      const DECK_PRESETS = {
+        animals:   { id: 'animals',   icon: '🐾', label: 'Animals 動物',   words: ['Rabbit', 'Cat', 'Dog', 'Bird', 'Fish', 'Turtle'] },
+        food:      { id: 'food',      icon: '🍕', label: 'Food 食物',      words: ['Apple', 'Pizza', 'Cake', 'Milk', 'Egg', 'Bread'] },
+        classroom: { id: 'classroom', icon: '🎒', label: 'Classroom 教室', words: ['Book', 'Pen', 'Ruler', 'Bag', 'Desk', 'Clock'] },
+        custom:    { id: 'custom',    icon: '✏️', label: 'Custom 自訂',    words: ['Star', 'Moon', 'Sun', 'Tree', 'Car', 'Bus'] }
+      };
+
+      const AVATARS = ['🐶', '🐱', '🐼', '🦊', '🐸', '🐰', '🦁', '🐧', '🐻', '🐨', '🐯', '🦄'];
+      const SEAT_IDS = ['i1', 'i2', 'i3', 'i4', 'i5'];
+      const DEMO_NAMES = [
+        'Maya', 'Lucas', 'Priya', 'Noah', 'Sofia', 'Ethan', 'Chloe', 'Mateo',
+        'Aria', 'Liam', 'Zoe', 'Owen', 'Hannah', 'Caleb', 'Ella', 'Leo',
+        'Nora', 'Kai', 'Mila', 'Ezra', 'Ruby', 'Finn', 'Jade', 'Sam'
+      ];
+
+      const params = new URLSearchParams(window.location.search);
+      const isUrlPlayerMode = params.get('mode') === 'player';
+
+      function getOrCreateSessionCode() {
+        const fromUrl = params.get('session');
+        if (fromUrl) {
+          return fromUrl.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6) || 'PLAY';
+        }
+        try {
+          const saved = window.sessionStorage.getItem('esl_last_session_code');
+          if (saved) return saved;
+        } catch (e) {}
+        const letters = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+        let code = '';
+        for (let i = 0; i < 4; i++) code += letters[Math.floor(Math.random() * letters.length)];
+        try { window.sessionStorage.setItem('esl_last_session_code', code); } catch (e) {}
+        return code;
+      }
+
+      const sessionCode = getOrCreateSessionCode();
+      const SESSION_KEY = 'esl_classroom_session_' + sessionCode;
+      const REJOIN_KEY = 'esl_student_rejoin';
+      const FIREBASE_KEY = 'esl_firebase_rtdb_url';
+      const CHANNEL_NAME = 'esl_classroom_sync_' + sessionCode;
+
+      function createDefaultGroupsObj() {
+        const groups = {};
+        GROUP_THEMES.forEach(function (t) {
+          const seats = {};
+          SEAT_IDS.forEach(function (sid) { seats[sid] = null; });
+          groups[t.id] = { locked: false, seats: seats };
+        });
+        return groups;
+      }
+
+      let state = {
+        sessionCode: sessionCode,
+        title: 'Animal Bomb! 動物炸彈',
+        status: 'lobby', // 'lobby' | 'playing'
+        seatsPerGroup: 5,
+        deckId: 'animals',
+        customWords: ['Star', 'Moon', 'Sun', 'Tree', 'Car', 'Bus'],
+        allowPlayAgain: true,
+        frozen: false,
+        updatedAt: Date.now(),
+        groups: createDefaultGroupsObj()
+      };
+
+      // Timer state
+      let timerVisible = false;
+      let timerDuration = 180;
+      let timerRemaining = 180;
+      let timerRunning = false;
+      let timerEndAt = null;
+      let chimePlayed = false;
+
+      // Local UI state
+      let currentView = isUrlPlayerMode ? 'player' : 'host';
+      let isPreviewingStudent = false;
+      let studentName = '';
+      let studentAvatar = '🐶';
+      let playerStep = 1; // 1 | 2 | 3
+      let mySeat = null;  // { group: 'G1', seat: 'i1' }
+      let editingSeat = null;
+      let editingAvatar = '🐶';
+      let selectedDeckModalId = 'animals';
+      let flaggedSoloGroups = [];
+      let toastTimer = null;
+
+      /* -----------------------------------------------------------------------
+         3. STORAGE, BROADCASTCHANNEL & OPTIONAL FIREBASE RTDB REST SYNC
+         ----------------------------------------------------------------------- */
+      let channel = null;
+      try {
+        if (typeof BroadcastChannel !== 'undefined') {
+          channel = new BroadcastChannel(CHANNEL_NAME);
+          channel.onmessage = function (ev) {
+            if (ev.data && ev.data.groups) {
+              applyIncomingState(ev.data);
+            }
+          };
+        }
+      } catch (e) {
+        channel = null;
+      }
+
+      function getFirebaseUrl() {
+        try {
+          return (window.localStorage.getItem(FIREBASE_KEY) || '').trim().replace(/\/+$/, '');
+        } catch (e) {
+          return '';
+        }
+      }
+
+      function saveLocalAndBroadcast() {
+        state.updatedAt = Date.now();
+        try {
+          window.localStorage.setItem(SESSION_KEY, JSON.stringify(state));
+        } catch (e) {}
+        try {
+          if (channel) channel.postMessage(state);
+        } catch (e) {}
+        pushToFirebase(state);
+      }
+
+      function pushToFirebase(data) {
+        const fbUrl = getFirebaseUrl();
+        if (!fbUrl) return;
+        try {
+          fetch(fbUrl + '/sessions/' + encodeURIComponent(sessionCode) + '.json', {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(data)
+          }).catch(function () {});
+        } catch (e) {}
+      }
+
+      function pollFirebase() {
+        const fbUrl = getFirebaseUrl();
+        if (!fbUrl) return;
+        try {
+          fetch(fbUrl + '/sessions/' + encodeURIComponent(sessionCode) + '.json')
+            .then(function (r) { return r.ok ? r.json() : null; })
+            .then(function (remote) {
+              if (remote && remote.groups && (!state.updatedAt || remote.updatedAt > state.updatedAt)) {
+                applyIncomingState(remote);
+              }
+            })
+            .catch(function () {});
+        } catch (e) {}
+      }
+
+      setInterval(pollFirebase, 2000);
+
+      function loadInitialState() {
+        try {
+          const raw = window.localStorage.getItem(SESSION_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed && parsed.groups) {
+              state = Object.assign({}, state, parsed);
+            }
+          }
+        } catch (e) {}
+      }
+
+      window.addEventListener('storage', function (ev) {
+        if (ev.key === SESSION_KEY && ev.newValue) {
+          try {
+            applyIncomingState(JSON.parse(ev.newValue));
+          } catch (e) {}
+        }
+      });
+
+      function applyIncomingState(incoming) {
+        if (!incoming || !incoming.groups) return;
+        state = Object.assign({}, state, incoming);
+
+        if (currentView === 'player' && state.status === 'playing' && mySeat) {
+          if (safeNavigate(
+            'game.html?role=player&session=' + encodeURIComponent(sessionCode) +
+            '&group=' + encodeURIComponent(mySeat.group) +
+            '&seat=' + encodeURIComponent(mySeat.seat)
+          )) {
+            return;
+          }
+        }
+
+        if (mySeat) {
+          const g = state.groups[mySeat.group];
+          const occupant = g && g.seats ? g.seats[mySeat.seat] : null;
+          if (!occupant || occupant.name !== studentName) {
+            mySeat = null;
+            clearStudentRejoin();
+            if (playerStep === 3) playerStep = 2;
+          }
+        }
+
+        renderAll();
+      }
+
+      /* -----------------------------------------------------------------------
+         4. AUTO-REJOIN & SAFE NAVIGATION
+         ----------------------------------------------------------------------- */
+      function saveStudentRejoin(groupId, seatId) {
+        try {
+          window.localStorage.setItem(REJOIN_KEY, JSON.stringify({
+            session: sessionCode,
+            group: groupId,
+            seat: seatId,
+            name: studentName,
+            avatar: studentAvatar
+          }));
+        } catch (e) {}
+      }
+
+      function clearStudentRejoin() {
+        try { window.localStorage.removeItem(REJOIN_KEY); } catch (e) {}
+      }
+
+      function tryRestoreStudentRejoin() {
+        if (currentView !== 'player') return;
+        try {
+          const raw = window.localStorage.getItem(REJOIN_KEY);
+          if (!raw) return;
+          const saved = JSON.parse(raw);
+          if (!saved || saved.session !== sessionCode) return;
+          const g = state.groups[saved.group];
+          const occ = g && g.seats ? g.seats[saved.seat] : null;
+          if (occ && occ.name === saved.name) {
+            studentName = saved.name;
+            studentAvatar = saved.avatar || '🐶';
+            mySeat = { group: saved.group, seat: saved.seat };
+            playerStep = 3;
+            if (state.status === 'playing') {
+              safeNavigate(
+                'game.html?role=player&session=' + encodeURIComponent(sessionCode) +
+                '&group=' + encodeURIComponent(mySeat.group) +
+                '&seat=' + encodeURIComponent(mySeat.seat)
+              );
+            }
+          }
+        } catch (e) {}
+      }
+
+      function safeNavigate(relativeUrl) {
+        try {
+          const proto = window.location.protocol;
+          const href = window.location.href || '';
+          const isRealPage = (proto === 'http:' || proto === 'https:' || proto === 'file:') &&
+            href.indexOf('about:') !== 0;
+          if (isRealPage) {
+            const resolved = new URL(relativeUrl, href).href;
+            if (resolved) {
+              window.location.href = resolved;
+              return true;
+            }
+          }
+        } catch (e) {}
+        showToast('🚀 Ready! Open ' + relativeUrl + ' (Preview cannot switch files / 預覽模式無法自動跳頁)');
+        return false;
+      }
+
+      /* -----------------------------------------------------------------------
+         5. HELPERS & AUDIO
+         ----------------------------------------------------------------------- */
+      function escapeHtml(str) {
+        return String(str || '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      function showToast(msg) {
+        const el = document.getElementById('toast');
+        el.textContent = msg;
+        el.classList.remove('hidden');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(function () {
+          el.classList.add('hidden');
+        }, 2600);
+      }
+
+      function playChime() {
+        try {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (!AudioCtx) return;
+          const ctx = new AudioCtx();
+          [523.25, 659.25, 783.99, 1046.5].forEach(function (freq, idx) {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.value = freq;
+            const t = ctx.currentTime + idx * 0.14;
+            gain.gain.setValueAtTime(0.001, t);
+            gain.gain.exponentialRampToValueAtTime(0.15, t + 0.03);
+            gain.gain.exponentialRampToValueAtTime(0.001, t + 0.5);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(t);
+            osc.stop(t + 0.55);
+          });
+        } catch (e) {}
+      }
+
+      function getActiveSeatIds() {
+        return SEAT_IDS.slice(0, state.seatsPerGroup);
+      }
+
+      function countSeatedInGroup(groupId) {
+        const g = state.groups[groupId];
+        if (!g || !g.seats) return 0;
+        return getActiveSeatIds().filter(function (sid) { return !!g.seats[sid]; }).length;
+      }
+
+      function countTotalSeated() {
+        let total = 0;
+        GROUP_THEMES.forEach(function (t) { total += countSeatedInGroup(t.id); });
+        return total;
+      }
+
+      function getJoinUrl() {
+        const href = window.location.href || '';
+        const isRealPage = (href.indexOf('http://') === 0 || href.indexOf('https://') === 0 || href.indexOf('file:') === 0) &&
+          href.indexOf('about:') !== 0;
+        const base = isRealPage ? href.split('?')[0] : 'smartboard_host.html';
+        return base + '?mode=player&session=' + encodeURIComponent(sessionCode);
+      }
+
+      /* -----------------------------------------------------------------------
+         6. TIMER ENGINE
+         ----------------------------------------------------------------------- */
+      function getRemainingSeconds() {
+        if (timerRunning && timerEndAt) {
+          return Math.max(0, Math.ceil((timerEndAt - Date.now()) / 1000));
+        }
+        return Math.max(0, Math.round(timerRemaining));
+      }
+
+      function formatMMSS(sec) {
+        const m = Math.floor(sec / 60);
+        const s = sec % 60;
+        return String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
+      }
+
+      function updateTimerUI() {
+        const rem = getRemainingSeconds();
+        const pct = timerDuration > 0 ? Math.min(100, Math.max(0, (rem / timerDuration) * 100)) : 0;
+        const formatted = formatMMSS(rem);
+
+        document.getElementById('hostTimerDisplay').textContent = formatted;
+        document.getElementById('playerTimerPill').textContent = '⏱️ ' + formatted;
+
+        const fill = document.getElementById('hostTimerFill');
+        fill.style.width = pct + '%';
+        if (pct > 50) fill.style.backgroundColor = '#22C55E';
+        else if (pct >= 20) fill.style.backgroundColor = '#F59E0B';
+        else fill.style.backgroundColor = '#EF4444';
+
+        const bar = document.getElementById('hostTimerBar');
+        if (rem === 0 && timerDuration > 0) {
+          bar.classList.add('time-up');
+          if (timerRunning) {
+            timerRunning = false;
+            timerRemaining = 0;
+            timerEndAt = null;
+            if (!chimePlayed) {
+              chimePlayed = true;
+              playChime();
+              showToast('⏰ Time is up! / 時間到！');
+            }
+          }
+        } else {
+          bar.classList.remove('time-up');
+          chimePlayed = false;
+        }
+
+        document.getElementById('timerStartIcon').textContent = timerRunning ? '⏸' : '▶';
+        document.getElementById('timerStartText').textContent = timerRunning ? 'Pause 暫停' : 'Start 開始';
+      }
+
+      setInterval(updateTimerUI, 250);
+
+      /* -----------------------------------------------------------------------
+         7. RENDERING (HOST VIEW & STUDENT VIEW)
+         ----------------------------------------------------------------------- */
+      function renderAll() {
+        const hostView = document.getElementById('hostView');
+        const playerView = document.getElementById('playerView');
+
+        if (currentView === 'host') {
+          hostView.classList.remove('hidden');
+          playerView.classList.add('hidden');
+          renderHostView();
+        } else {
+          hostView.classList.add('hidden');
+          playerView.classList.remove('hidden');
+          renderPlayerView();
+        }
+        updateTimerUI();
+      }
+
+      function renderHostView() {
+        const titleInput = document.getElementById('hostTitleInput');
+        if (document.activeElement !== titleInput) {
+          titleInput.value = state.title;
+        }
+
+        const totalCap = GROUP_THEMES.length * state.seatsPerGroup;
+        document.getElementById('hostCountText').textContent = countTotalSeated() + ' / ' + totalCap;
+
+        const deckInfo = DECK_PRESETS[state.deckId] || DECK_PRESETS.animals;
+        document.getElementById('hostDeckBadge').textContent = deckInfo.icon + ' ' + deckInfo.label;
+
+        const fbUrl = getFirebaseUrl();
+        const cloudBadge = document.getElementById('hostCloudBadge');
+        cloudBadge.classList.toggle('hidden', !fbUrl);
+        if (fbUrl) {
+          document.getElementById('hostCloudDot').classList.add('online');
+          document.getElementById('hostCloudText').textContent = 'Cloud 雲端';
+        }
+
+        const timerBtn = document.getElementById('btnToggleTimer');
+        timerBtn.classList.toggle('btn-timer-active', timerVisible);
+        timerBtn.classList.toggle('btn-light', !timerVisible);
+        document.getElementById('hostTimerBar').classList.toggle('hidden', !timerVisible);
+
+        document.getElementById('toolSize4').classList.toggle('active', state.seatsPerGroup === 4);
+        document.getElementById('toolSize5').classList.toggle('active', state.seatsPerGroup === 5);
+
+        const allLocked = GROUP_THEMES.every(function (t) { return !!state.groups[t.id].locked; });
+        document.getElementById('toolLockAllIcon').textContent = allLocked ? '🔓' : '🔒';
+        document.getElementById('toolLockAllEn').textContent = allLocked ? 'Unlock All Rooms' : 'Lock All Rooms';
+        document.getElementById('toolLockAllZh').textContent = allLocked ? '全部解鎖' : '全部鎖定';
+
+        const grid = document.getElementById('hostRoomsGrid');
+        grid.innerHTML = '';
+        const activeSeats = getActiveSeatIds();
+
+        GROUP_THEMES.forEach(function (theme) {
+          const g = state.groups[theme.id];
+          const seatedCount = countSeatedInGroup(theme.id);
+          const isSolo = flaggedSoloGroups.indexOf(theme.id) >= 0;
+
+          const card = document.createElement('section');
+          card.className = 'room-card' + (g.locked ? ' is-locked' : '') + (isSolo ? ' solo-warning' : '');
+          card.style.setProperty('--group-color', theme.color);
+          card.style.setProperty('--group-soft', theme.soft);
+          card.style.setProperty('--group-text', theme.text);
+
+          const seatsHtml = activeSeats.map(function (sid, idx) {
+            const occ = g.seats[sid];
+            const posClass = state.seatsPerGroup === 5 ? (' seat-pos-' + idx) : '';
+            if (occ) {
+              return (
+                '<button type="button" class="seat-tile occupied btn-press' + posClass +
+                '" data-edit-group="' + theme.id + '" data-edit-seat="' + sid + '">' +
+                  '<span class="seat-badge">' + sid + '</span>' +
+                  (g.locked ? '<span class="seat-lock-icon">🔒</span>' : '') +
+                  '<span class="seat-avatar">' + escapeHtml(occ.avatar || '🐶') + '</span>' +
+                  '<span class="seat-name">' + escapeHtml(occ.name) + '</span>' +
+                '</button>'
+              );
+            }
+            return (
+              '<button type="button" class="seat-tile empty btn-press' + posClass + (g.locked ? ' locked-empty' : '') +
+              '" data-edit-group="' + theme.id + '" data-edit-seat="' + sid + '">' +
+                '<span class="seat-empty-id">' + sid + '</span>' +
+                (g.locked ? '<span style="font-size:0.72rem;font-weight:800;">🔒</span>' : '') +
+              '</button>'
+            );
+          }).join('');
+
+          card.innerHTML =
+            '<div class="room-header" style="background:' + theme.color + ';">' +
+              '<div class="room-title-fixed">' +
+                '<span class="room-id">' + theme.id + '</span>' +
+                '<span class="room-zh-sub">' + theme.zh + '</span>' +
+              '</div>' +
+              '<div class="room-header-right">' +
+                '<span class="room-count">' + seatedCount + '/' + state.seatsPerGroup + '</span>' +
+                '<button type="button" class="room-lock-btn btn-press' + (g.locked ? ' locked' : '') +
+                '" data-toggle-lock="' + theme.id + '">' +
+                  (g.locked ? '🔒 Locked 已鎖定' : '🔓 Open 開放') +
+                '</button>' +
+              '</div>' +
+            '</div>' +
+            '<div class="seats-grid size-' + state.seatsPerGroup + '">' + seatsHtml + '</div>';
+
+          grid.appendChild(card);
+        });
+      }
+
+      function renderPlayerView() {
+        document.getElementById('previewBanner').classList.toggle('hidden', !isPreviewingStudent);
+        document.getElementById('playerGameTitle').textContent = state.title;
+        document.getElementById('playerTimerPill').classList.toggle('hidden', !timerVisible);
+
+        document.getElementById('playerStep1').classList.toggle('hidden', playerStep !== 1);
+        document.getElementById('playerStep2').classList.toggle('hidden', playerStep !== 2);
+        document.getElementById('playerStep3').classList.toggle('hidden', playerStep !== 3);
+
+        if (playerStep === 1) {
+          const inp = document.getElementById('studentNameInput');
+          if (document.activeElement !== inp) inp.value = studentName;
+          const avGrid = document.getElementById('studentAvatarGrid');
+          avGrid.innerHTML = AVATARS.map(function (av) {
+            return '<button type="button" class="avatar-choice btn-press' +
+              (av === studentAvatar ? ' selected' : '') + '" data-pick-avatar="' + av + '">' + av + '</button>';
+          }).join('');
+        } else if (playerStep === 2) {
+          const allLocked = GROUP_THEMES.every(function (t) { return !!state.groups[t.id].locked; });
+          document.getElementById('playerAllLockedBanner').classList.toggle('hidden', !allLocked);
+          const picker = document.getElementById('playerPickerGrid');
+          picker.innerHTML = '';
+          const activeSeats = getActiveSeatIds();
+
+          GROUP_THEMES.forEach(function (theme) {
+            const g = state.groups[theme.id];
+            const box = document.createElement('div');
+            box.className = 'picker-group' + (g.locked ? ' locked' : '');
+            box.style.setProperty('--group-color', theme.color);
+            box.style.setProperty('--group-text', theme.text);
+
+            const seatBtns = activeSeats.map(function (sid, idx) {
+              const occ = g.seats[sid];
+              const posClass = state.seatsPerGroup === 5 ? (' seat-pos-' + idx) : '';
+              const disabled = g.locked || !!occ;
+              return (
+                '<button type="button" class="picker-seat-btn btn-press' + posClass + '"' +
+                (disabled ? ' disabled' : '') +
+                ' data-claim-group="' + theme.id + '" data-claim-seat="' + sid + '">' +
+                  (occ ? (escapeHtml(occ.avatar || '👤') + ' ' + escapeHtml(occ.name)) : sid) +
+                '</button>'
+              );
+            }).join('');
+
+            box.innerHTML =
+              '<div class="picker-group-head" style="background:' + theme.color + ';">' +
+                '<span>' + theme.id + ' ' + theme.zh + '</span>' +
+                '<span style="font-size:0.78rem;">' + (g.locked ? '🔒 Locked' : (countSeatedInGroup(theme.id) + '/' + state.seatsPerGroup)) + '</span>' +
+              '</div>' +
+              '<div class="seats-grid size-' + state.seatsPerGroup + '">' + seatBtns + '</div>';
+            picker.appendChild(box);
+          });
+        } else if (playerStep === 3 && mySeat) {
+          const theme = GROUP_THEMES.find(function (t) { return t.id === mySeat.group; }) || GROUP_THEMES[0];
+          const g = state.groups[mySeat.group];
+          const card = document.getElementById('confirmCard');
+          card.style.setProperty('--group-color', theme.color);
+          card.style.setProperty('--group-soft', theme.soft);
+          card.style.setProperty('--group-text', theme.text);
+
+          document.getElementById('confirmAvatar').textContent = studentAvatar;
+          document.getElementById('confirmName').textContent = studentName;
+          document.getElementById('confirmGroupVal').textContent = theme.id + ' ' + theme.zh;
+          document.getElementById('confirmSeatVal').textContent = mySeat.seat;
+
+          const miniMap = document.getElementById('playerMiniMap');
+          miniMap.innerHTML = '';
+          const activeSeats = getActiveSeatIds();
+          GROUP_THEMES.forEach(function (t) {
+            const isMine = t.id === mySeat.group;
+            const mg = document.createElement('div');
+            mg.className = 'mini-group' + (isMine ? ' mine' : '');
+            mg.style.setProperty('--group-color', t.color);
+            mg.style.setProperty('--group-soft', t.soft);
+            const mSeats = activeSeats.map(function (sid, idx) {
+              const isMe = isMine && sid === mySeat.seat;
+              const posClass = state.seatsPerGroup === 5 ? (' seat-pos-' + idx) : '';
+              return '<div class="mini-seat' + posClass + (isMe ? ' me' : '') + '">' + sid + '</div>';
+            }).join('');
+            mg.innerHTML =
+              '<div class="mini-group-head">' + t.id + '</div>' +
+              '<div class="seats-grid size-' + state.seatsPerGroup + '" style="gap:3px;">' + mSeats + '</div>';
+            miniMap.appendChild(mg);
+          });
+
+          const changeBtn = document.getElementById('btnChangeSeat');
+          const lockMsg = document.getElementById('changeSeatLockMsg');
+          changeBtn.disabled = !!g.locked;
+          lockMsg.classList.toggle('hidden', !g.locked);
+          if (g.locked) {
+            lockMsg.textContent = '🔒 Room is locked by teacher / 老師已鎖定此組別';
+          }
+        }
+      }
+
+      /* -----------------------------------------------------------------------
+         8. EVENT LISTENERS
+         ----------------------------------------------------------------------- */
+      document.getElementById('hostTitleInput').addEventListener('input', function (e) {
+        state.title = e.target.value;
+        saveLocalAndBroadcast();
+      });
+
+      document.getElementById('btnToggleTimer').addEventListener('click', function () {
+        timerVisible = !timerVisible;
+        renderAll();
+      });
+
+      // Timer Bar Controls
+      document.getElementById('hostTimerBar').addEventListener('click', function (e) {
+        const presetBtn = e.target.closest('[data-preset]');
+        if (presetBtn) {
+          const sec = parseInt(presetBtn.dataset.preset, 10);
+          timerDuration = sec;
+          timerRemaining = sec;
+          timerRunning = false;
+          timerEndAt = null;
+          updateTimerUI();
+          return;
+        }
+        const deltaBtn = e.target.closest('[data-delta]');
+        if (deltaBtn) {
+          const delta = parseInt(deltaBtn.dataset.delta, 10);
+          const next = Math.max(0, getRemainingSeconds() + delta);
+          timerRemaining = next;
+          if (next > timerDuration) timerDuration = next;
+          if (timerRunning) timerEndAt = Date.now() + next * 1000;
+          updateTimerUI();
+        }
+      });
+
+      document.getElementById('btnTimerStartPause').addEventListener('click', function () {
+        if (timerRunning) {
+          timerRemaining = getRemainingSeconds();
+          timerRunning = false;
+          timerEndAt = null;
+        } else {
+          if (timerRemaining <= 0) timerRemaining = timerDuration;
+          timerRunning = true;
+          timerEndAt = Date.now() + timerRemaining * 1000;
+        }
+        updateTimerUI();
+      });
+
+      document.getElementById('btnTimerReset').addEventListener('click', function () {
+        timerRunning = false;
+        timerEndAt = null;
+        timerRemaining = timerDuration;
+        updateTimerUI();
+      });
+
+      // Tools Dropdown
+      const toolsMenu = document.getElementById('toolsMenu');
+      document.getElementById('btnTools').addEventListener('click', function (e) {
+        e.stopPropagation();
+        toolsMenu.classList.toggle('hidden');
+      });
+      document.addEventListener('click', function (e) {
+        if (!toolsMenu.contains(e.target) && !document.getElementById('btnTools').contains(e.target)) {
+          toolsMenu.classList.add('hidden');
+        }
+      });
+
+      document.getElementById('toolPreviewStudent').addEventListener('click', function () {
+        toolsMenu.classList.add('hidden');
+        isPreviewingStudent = true;
+        currentView = 'player';
+        playerStep = mySeat ? 3 : 1;
+        renderAll();
+      });
+
+      document.getElementById('btnBackToHost').addEventListener('click', function () {
+        isPreviewingStudent = false;
+        currentView = 'host';
+        renderAll();
+      });
+
+      document.getElementById('toolSize4').addEventListener('click', function () {
+        state.seatsPerGroup = 4;
+        saveLocalAndBroadcast();
+        renderAll();
+      });
+
+      document.getElementById('toolSize5').addEventListener('click', function () {
+        state.seatsPerGroup = 5;
+        saveLocalAndBroadcast();
+        renderAll();
+      });
+
+      document.getElementById('toolAddDemo').addEventListener('click', function () {
+        toolsMenu.classList.add('hidden');
+        let idx = 0;
+        const activeSeats = getActiveSeatIds();
+        GROUP_THEMES.forEach(function (t) {
+          const g = state.groups[t.id];
+          if (g.locked) return;
+          for (let i = 0; i < Math.min(4, activeSeats.length); i++) {
+            const sid = activeSeats[i];
+            if (!g.seats[sid]) {
+              g.seats[sid] = {
+                name: DEMO_NAMES[idx % DEMO_NAMES.length],
+                avatar: AVATARS[idx % AVATARS.length]
+              };
+              idx++;
+            }
+          }
+        });
+        flaggedSoloGroups = [];
+        saveLocalAndBroadcast();
+        renderAll();
+        showToast('✨ Demo students added / 已加入示範學生');
+      });
+
+      document.getElementById('toolLockAll').addEventListener('click', function () {
+        toolsMenu.classList.add('hidden');
+        const allLocked = GROUP_THEMES.every(function (t) { return !!state.groups[t.id].locked; });
+        GROUP_THEMES.forEach(function (t) { state.groups[t.id].locked = !allLocked; });
+        saveLocalAndBroadcast();
+        renderAll();
+        showToast(!allLocked ? '🔒 All rooms locked / 已鎖定全部組別' : '🔓 All rooms unlocked / 已解鎖全部組別');
+      });
+
+      document.getElementById('toolResetAll').addEventListener('click', function () {
+        toolsMenu.classList.add('hidden');
+        state.status = 'lobby';
+        state.groups = createDefaultGroupsObj();
+        flaggedSoloGroups = [];
+        mySeat = null;
+        clearStudentRejoin();
+        saveLocalAndBroadcast();
+        renderAll();
+        showToast('🔄 All seats cleared / 已清空所有座位');
+      });
+
+      // Room Grid Delegation (Lock & Seat Edit)
+      document.getElementById('hostRoomsGrid').addEventListener('click', function (e) {
+        const lockBtn = e.target.closest('[data-toggle-lock]');
+        if (lockBtn) {
+          const gid = lockBtn.dataset.toggleLock;
+          state.groups[gid].locked = !state.groups[gid].locked;
+          saveLocalAndBroadcast();
+          renderAll();
+          return;
+        }
+        const seatBtn = e.target.closest('[data-edit-group]');
+        if (seatBtn) {
+          const gid = seatBtn.dataset.editGroup;
+          const sid = seatBtn.dataset.editSeat;
+          openSeatModal(gid, sid);
+        }
+      });
+
+      function openSeatModal(gid, sid) {
+        editingSeat = { group: gid, seat: sid };
+        const occ = state.groups[gid].seats[sid];
+        editingAvatar = (occ && occ.avatar) ? occ.avatar : '🐶';
+        document.getElementById('seatModalTitle').textContent = gid + ' • ' + sid + ' (編輯座位)';
+        document.getElementById('seatNameInput').value = occ ? occ.name : '';
+        renderSeatAvatarGrid();
+        document.getElementById('seatModal').classList.remove('hidden');
+        setTimeout(function () { document.getElementById('seatNameInput').focus(); }, 40);
+      }
+
+      function renderSeatAvatarGrid() {
+        document.getElementById('seatAvatarGrid').innerHTML = AVATARS.map(function (av) {
+          return '<button type="button" class="avatar-choice btn-press' +
+            (av === editingAvatar ? ' selected' : '') + '" data-edit-av="' + av + '">' + av + '</button>';
+        }).join('');
+      }
+
+      document.getElementById('seatAvatarGrid').addEventListener('click', function (e) {
+        const btn = e.target.closest('[data-edit-av]');
+        if (!btn) return;
+        editingAvatar = btn.dataset.editAv;
+        renderSeatAvatarGrid();
+      });
+
+      document.getElementById('btnCloseSeatModal').addEventListener('click', function () {
+        document.getElementById('seatModal').classList.add('hidden');
+      });
+
+      document.getElementById('btnClearSeat').addEventListener('click', function () {
+        if (!editingSeat) return;
+        state.groups[editingSeat.group].seats[editingSeat.seat] = null;
+        document.getElementById('seatModal').classList.add('hidden');
+        saveLocalAndBroadcast();
+        renderAll();
+      });
+
+      document.getElementById('btnSaveSeat').addEventListener('click', function () {
+        if (!editingSeat) return;
+        const val = document.getElementById('seatNameInput').value.trim();
+        state.groups[editingSeat.group].seats[editingSeat.seat] = val
+          ? { name: val, avatar: editingAvatar }
+          : null;
+        document.getElementById('seatModal').classList.add('hidden');
+        flaggedSoloGroups = [];
+        saveLocalAndBroadcast();
+        renderAll();
+      });
+
+      // QR Join Modal
+      document.getElementById('btnOpenQr').addEventListener('click', function () {
+        const url = getJoinUrl();
+        document.getElementById('qrSessionCode').textContent = sessionCode;
+        document.getElementById('qrSvgWrap').innerHTML = QRGen.toSvg(url);
+        document.getElementById('qrModal').classList.remove('hidden');
+      });
+
+      document.getElementById('btnCloseQr').addEventListener('click', function () {
+        document.getElementById('qrModal').classList.add('hidden');
+      });
+
+      document.getElementById('btnCopyJoinLink').addEventListener('click', function () {
+        const url = getJoinUrl();
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(url).then(function () {
+            showToast('📋 Link copied! / 已複製連結！');
+          }).catch(function () {
+            showToast('Link: ' + url);
+          });
+        } else {
+          showToast('Link: ' + url);
+        }
+      });
+
+      // Deck Preset Modal
+      function renderDeckModal() {
+        const grid = document.getElementById('deckOptionsGrid');
+        grid.innerHTML = Object.keys(DECK_PRESETS).map(function (key) {
+          const d = DECK_PRESETS[key];
+          return (
+            '<button type="button" class="deck-opt-btn btn-press' +
+            (selectedDeckModalId === key ? ' active' : '') + '" data-deck-id="' + key + '">' +
+              '<span style="font-size:1.3rem;">' + d.icon + '</span>' +
+              '<span style="font-weight:900;font-size:0.95rem;">' + d.label + '</span>' +
+              '<span style="font-size:0.74rem;color:#64748B;font-weight:700;">' + d.words.slice(0, 3).join(', ') + '...</span>' +
+            '</button>'
+          );
+        }).join('');
+
+        const customBox = document.getElementById('customWordsBox');
+        customBox.classList.toggle('hidden', selectedDeckModalId !== 'custom');
+        document.querySelectorAll('.custom-word-input').forEach(function (inp) {
+          const i = parseInt(inp.dataset.idx, 10);
+          inp.value = state.customWords[i] || DECK_PRESETS.custom.words[i];
+        });
+      }
+
+      document.getElementById('toolDeckPreset').addEventListener('click', function () {
+        toolsMenu.classList.add('hidden');
+        selectedDeckModalId = state.deckId || 'animals';
+        renderDeckModal();
+        document.getElementById('deckModal').classList.remove('hidden');
+      });
+
+      document.getElementById('deckOptionsGrid').addEventListener('click', function (e) {
+        const btn = e.target.closest('[data-deck-id]');
+        if (!btn) return;
+        selectedDeckModalId = btn.dataset.deckId;
+        renderDeckModal();
+      });
+
+      document.getElementById('btnCloseDeckModal').addEventListener('click', function () {
+        document.getElementById('deckModal').classList.add('hidden');
+      });
+
+      document.getElementById('btnSaveDeck').addEventListener('click', function () {
+        state.deckId = selectedDeckModalId;
+        if (selectedDeckModalId === 'custom') {
+          const words = [];
+          document.querySelectorAll('.custom-word-input').forEach(function (inp, i) {
+            const w = inp.value.trim();
+            words.push(w || ('Word ' + (i + 1)));
+          });
+          state.customWords = words;
+        }
+        document.getElementById('deckModal').classList.add('hidden');
+        saveLocalAndBroadcast();
+        renderAll();
+        showToast('📚 Deck updated! / 已更新牌組！');
+      });
+
+      // Cloud Sync Modal
+      document.getElementById('toolCloudSync').addEventListener('click', function () {
+        toolsMenu.classList.add('hidden');
+        const cur = getFirebaseUrl();
+        document.getElementById('firebaseUrlInput').value = cur;
+        document.getElementById('cloudTestStatus').textContent = cur
+          ? ('Connected: ' + cur)
+          : 'Status: Offline / Local Mode (本機模式)';
+        document.getElementById('cloudModal').classList.remove('hidden');
+      });
+
+      document.getElementById('btnCloseCloudModal').addEventListener('click', function () {
+        document.getElementById('cloudModal').classList.add('hidden');
+      });
+
+      document.getElementById('btnTestCloud').addEventListener('click', function () {
+        const url = document.getElementById('firebaseUrlInput').value.trim().replace(/\/+$/, '');
+        const statusEl = document.getElementById('cloudTestStatus');
+        if (!url) {
+          statusEl.textContent = '⚠️ Please paste a Firebase RTDB URL first.';
+          return;
+        }
+        statusEl.textContent = '⏳ Testing connection...';
+        fetch(url + '/.json?shallow=true')
+          .then(function (r) {
+            if (r.ok) statusEl.textContent = '✅ Connected! Firebase RTDB is reachable.';
+            else statusEl.textContent = '❌ HTTP ' + r.status + ' — Check database rules.';
+          })
+          .catch(function () {
+            statusEl.textContent = '❌ Network error — Check URL or internet.';
+          });
+      });
+
+      document.getElementById('btnClearCloud').addEventListener('click', function () {
+        try { window.localStorage.removeItem(FIREBASE_KEY); } catch (e) {}
+        document.getElementById('firebaseUrlInput').value = '';
+        document.getElementById('cloudTestStatus').textContent = 'Status: Offline / Local Mode (本機模式)';
+        renderAll();
+        showToast('☁️ Switched to Local Mode / 已切換本機模式');
+      });
+
+      document.getElementById('btnSaveCloud').addEventListener('click', function () {
+        const url = document.getElementById('firebaseUrlInput').value.trim().replace(/\/+$/, '');
+        try {
+          if (url) window.localStorage.setItem(FIREBASE_KEY, url);
+          else window.localStorage.removeItem(FIREBASE_KEY);
+        } catch (e) {}
+        document.getElementById('cloudModal').classList.add('hidden');
+        saveLocalAndBroadcast();
+        renderAll();
+        showToast(url ? '☁️ Cloud Sync saved! / 雲端連線已儲存' : '💻 Local Mode active');
+      });
+
+      // Start Game + Single-Player Group Warning
+      function launchGameNow() {
+        flaggedSoloGroups = [];
+        state.status = 'playing';
+        saveLocalAndBroadcast();
+        setTimeout(function () {
+          safeNavigate('game.html?role=host&session=' + encodeURIComponent(sessionCode));
+        }, 180);
+      }
+
+      document.getElementById('btnStartGame').addEventListener('click', function () {
+        const total = countTotalSeated();
+        const soloGroups = GROUP_THEMES.filter(function (t) {
+          return countSeatedInGroup(t.id) === 1;
+        }).map(function (t) { return t.id; });
+
+        if (total === 0) {
+          document.getElementById('startWarnMessage').innerHTML =
+            'No students are seated yet! Starting now will use demo students in the card game.<br/><span style="font-size:0.84rem;opacity:0.85;">目前尚無學生入座！若現在開始將使用示範學生。</span>';
+          document.getElementById('startWarnModal').classList.remove('hidden');
+          return;
+        }
+
+        if (soloGroups.length > 0) {
+          flaggedSoloGroups = soloGroups;
+          renderHostView();
+          document.getElementById('startWarnMessage').innerHTML =
+            'These groups only have <strong>1 student</strong> (card game needs at least 2 players):<br/>' +
+            '<div style="margin-top:6px;font-size:1.05rem;">👉 ' + soloGroups.join(', ') + '</div>' +
+            '<div style="margin-top:4px;font-size:0.84rem;opacity:0.85;">以下組別只有 1 位學生（卡牌遊戲至少需要 2 人）。</div>';
+          document.getElementById('startWarnModal').classList.remove('hidden');
+          return;
+        }
+
+        launchGameNow();
+      });
+
+      document.getElementById('btnCloseStartWarn').addEventListener('click', function () {
+        document.getElementById('startWarnModal').classList.add('hidden');
+      });
+      document.getElementById('btnWarnGoBack').addEventListener('click', function () {
+        document.getElementById('startWarnModal').classList.add('hidden');
+      });
+      document.getElementById('btnWarnStartAnyway').addEventListener('click', function () {
+        document.getElementById('startWarnModal').classList.add('hidden');
+        launchGameNow();
+      });
+
+      // Student View Interactions
+      document.getElementById('studentAvatarGrid').addEventListener('click', function (e) {
+        const btn = e.target.closest('[data-pick-avatar]');
+        if (!btn) return;
+        studentAvatar = btn.dataset.pickAvatar;
+        renderPlayerView();
+      });
+
+      document.getElementById('btnStep1Next').addEventListener('click', function () {
+        const val = document.getElementById('studentNameInput').value.trim();
+        if (!val) {
+          showToast('✏️ Please type your name! / 請輸入你的名字！');
+          document.getElementById('studentNameInput').focus();
+          return;
+        }
+        studentName = val;
+        playerStep = 2;
+        renderPlayerView();
+      });
+
+      document.getElementById('btnStep2Back').addEventListener('click', function () {
+        playerStep = 1;
+        renderPlayerView();
+      });
+
+      document.getElementById('playerPickerGrid').addEventListener('click', function (e) {
+        const btn = e.target.closest('[data-claim-group]');
+        if (!btn || btn.disabled) return;
+        const gid = btn.dataset.claimGroup;
+        const sid = btn.dataset.claimSeat;
+        const g = state.groups[gid];
+        if (!g || g.locked || g.seats[sid]) return;
+
+        if (mySeat) {
+          const oldG = state.groups[mySeat.group];
+          if (oldG && oldG.seats) oldG.seats[mySeat.seat] = null;
+        }
+        g.seats[sid] = { name: studentName, avatar: studentAvatar };
+        mySeat = { group: gid, seat: sid };
+        saveStudentRejoin(gid, sid);
+        playerStep = 3;
+        saveLocalAndBroadcast();
+        renderAll();
+      });
+
+      document.getElementById('btnChangeSeat').addEventListener('click', function () {
+        if (!mySeat) return;
+        const g = state.groups[mySeat.group];
+        if (g && g.locked) return;
+        if (g && g.seats) g.seats[mySeat.seat] = null;
+        mySeat = null;
+        clearStudentRejoin();
+        playerStep = 2;
+        saveLocalAndBroadcast();
+        renderAll();
+      });
+
+      document.getElementById('btnLeaveSeat').addEventListener('click', function () {
+        if (mySeat) {
+          const g = state.groups[mySeat.group];
+          if (g && g.seats) g.seats[mySeat.seat] = null;
+          mySeat = null;
+          clearStudentRejoin();
+          saveLocalAndBroadcast();
+        }
+        playerStep = 1;
+        renderAll();
+      });
+
+      /* -----------------------------------------------------------------------
+         9. INITIALIZATION
+         ----------------------------------------------------------------------- */
+      loadInitialState();
+      tryRestoreStudentRejoin();
+      renderAll();
+    })();
+  </script>
+</body>
+</html>
